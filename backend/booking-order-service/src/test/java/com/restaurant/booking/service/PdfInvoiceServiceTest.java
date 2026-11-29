@@ -1,5 +1,7 @@
 package com.restaurant.booking.service;
 
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.restaurant.booking.entity.OrderItem;
 import com.restaurant.booking.entity.OrderStatus;
 import com.restaurant.booking.entity.PaymentMethod;
@@ -25,7 +27,7 @@ class PdfInvoiceServiceTest {
 
     @BeforeEach
     void setUp() {
-        pdfInvoiceService = new PdfInvoiceService();
+        pdfInvoiceService = new PdfInvoiceService("Đại lộ Hùng Vương, Phan Thiết", "0843 093 999", "10:00 - 22:00");
 
         mockOrder = ReservationOrder.builder()
                 .id(10L)
@@ -75,7 +77,7 @@ class PdfInvoiceServiceTest {
 
     @Test
     @DisplayName("Kết xuất hóa đơn PDF thành công trả về mảng byte hợp lệ với định dạng chuẩn PDF")
-    void testGenerateInvoicePdfSuccess() {
+    void testGenerateInvoicePdfSuccess() throws Exception {
         byte[] pdfBytes = pdfInvoiceService.generateInvoicePdf(mockOrder);
 
         assertThat(pdfBytes).isNotNull();
@@ -84,6 +86,14 @@ class PdfInvoiceServiceTest {
         // Kiểm tra PDF magic bytes "%PDF-"
         String header = new String(pdfBytes, 0, Math.min(pdfBytes.length, 10), StandardCharsets.US_ASCII);
         assertThat(header).startsWith("%PDF-");
+
+        PdfReader reader = new PdfReader(pdfBytes);
+        try {
+            assertThat(new PdfTextExtractor(reader).getTextFromPage(1))
+                    .contains("Đại lộ Hùng Vương, Phan Thiết", "0843 093 999", "10:00 - 22:00");
+        } finally {
+            reader.close();
+        }
     }
 
     @Test

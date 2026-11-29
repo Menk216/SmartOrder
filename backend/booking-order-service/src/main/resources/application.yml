@@ -49,6 +49,12 @@ vnpay:
   pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
   return-url: ${VNPAY_RETURN_URL:http://localhost:5173/payment/vnpay-return}
 
+restaurant:
+  contact:
+    address: "${RESTAURANT_ADDRESS:Đại lộ Hùng Vương, Phan Thiết}"
+    hotline: "${RESTAURANT_HOTLINE:0843 093 999}"
+    opening-hours: "${RESTAURANT_OPENING_HOURS:10:00 - 22:00}"
+
 logging:
   level:
     com.restaurant.booking: INFO

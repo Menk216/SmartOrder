@@ -6,6 +6,7 @@ import com.restaurant.booking.entity.OrderItem;
 import com.restaurant.booking.entity.PaymentStatus;
 import com.restaurant.booking.entity.ReservationOrder;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,19 @@ public class PdfInvoiceService {
     private static final DecimalFormat CURRENCY_FORMAT = new DecimalFormat("#,###");
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+    private final String restaurantAddress;
+    private final String restaurantHotline;
+    private final String restaurantOpeningHours;
+
+    public PdfInvoiceService(
+            @Value("${restaurant.contact.address}") String restaurantAddress,
+            @Value("${restaurant.contact.hotline}") String restaurantHotline,
+            @Value("${restaurant.contact.opening-hours}") String restaurantOpeningHours) {
+        this.restaurantAddress = restaurantAddress;
+        this.restaurantHotline = restaurantHotline;
+        this.restaurantOpeningHours = restaurantOpeningHours;
+    }
 
     private BaseFont getVietnameseBaseFont() {
         try {
@@ -80,8 +94,8 @@ public class PdfInvoiceService {
             document.add(brandName);
 
             Paragraph restaurantInfo = new Paragraph(
-                    "Địa chỉ: 123 Đường Ẩm Thực, Quận 1, TP. Hồ Chí Minh | Hotline: 1900 6868\n" +
-                    "Website: https://bepviet-restaurant.vn | Giờ mở cửa: 10:00 - 22:30 hàng ngày\n",
+                    "Địa chỉ: " + restaurantAddress + "\n"
+                    + "Hotline: " + restaurantHotline + " | Giờ mở cửa: " + restaurantOpeningHours,
                     subTitleFont
             );
             restaurantInfo.setAlignment(Element.ALIGN_CENTER);

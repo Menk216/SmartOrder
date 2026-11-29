@@ -102,15 +102,15 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Hero Right Media Preview */}
-          <div className="relative w-full max-w-md lg:max-w-lg">
+          <div className="w-full max-w-md lg:max-w-lg">
             <div className="relative rounded-2xl overflow-hidden border-4 border-[#d7bda0] shadow-2xl bg-[#3f2615]">
               <img
                 src="https://comnieubepviet.com/upload/product/menu-21-tom-rang-trung-muoi-5429.jpg"
                 alt="Đặc sản Bếp Việt"
-                className="w-full h-80 sm:h-96 object-cover object-center transform hover:scale-105 transition-transform duration-700"
+                className="w-full h-72 sm:h-80 object-cover object-[center_60%]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent flex flex-col justify-end p-6 text-white">
-                <span className="inline-block text-xs font-bold text-[#d7bda0] uppercase tracking-widest mb-1">
+              <div className="bg-[#3f2615] p-5 text-[#f5ede3]">
+                <span className="block text-xs font-bold text-[#d7bda0] uppercase tracking-widest mb-1">
                   Đặc Sản Trứ Danh
                 </span>
                 <p className="font-serif text-xl sm:text-2xl font-bold leading-snug">
@@ -122,8 +122,8 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Floating QR Tag */}
-            <div className="hidden sm:flex absolute -bottom-6 -left-6 bg-[#faf7f2] text-[#462c1a] border-2 border-[#d7bda0] p-3.5 rounded-xl shadow-xl items-center gap-3">
+            {/* Hướng dẫn QR nằm dưới ảnh đặc sản */}
+            <div className="mt-4 hidden w-fit max-w-full sm:flex bg-[#faf7f2] text-[#462c1a] border-2 border-[#d7bda0] p-3.5 rounded-xl shadow-xl items-center gap-3">
               <div className="p-2 bg-[#6d492f] text-white rounded-lg">
                 <QrCode className="w-6 h-6" />
               </div>
