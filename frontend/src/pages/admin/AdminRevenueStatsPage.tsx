@@ -183,23 +183,25 @@ export const AdminRevenueStatsPage: React.FC = () => {
                     Chưa có lịch sử doanh thu cho khoảng thời gian này.
                   </div>
                 ) : (
-                  <div className="h-64 flex items-end gap-3 pt-8 pb-2 px-2 overflow-x-auto border-b border-[#ebdccb]">
+                  <div className="h-64 flex items-stretch gap-3 pt-8 pb-2 px-2 overflow-x-auto border-b border-[#ebdccb]">
                     {activeRevenueList.map((item) => {
                       const heightPercent = Math.max((item.revenue / maxRevenue) * 100, 8);
                       return (
                         <div key={item.period} className="flex-1 min-w-[50px] flex flex-col items-center gap-2 group relative">
                           {/* Tooltip khi rê chuột */}
-                          <div className="absolute -top-12 bg-[#3a2012] text-white text-[10px] py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition pointer-events-none whitespace-nowrap shadow-md z-10">
+                          <div className="absolute top-0 bg-[#3a2012] text-white text-[10px] py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition pointer-events-none whitespace-nowrap shadow-md z-10">
                             <div>{item.period}</div>
                             <div className="font-bold text-[#f5ede3]">{formatCurrency(item.revenue)}</div>
                             <div className="text-[9px] text-[#b8a594]">{item.orderCount} đơn hàng</div>
                           </div>
 
                           {/* Cột thanh doanh thu */}
-                          <div
-                            style={{ height: `${heightPercent}%` }}
-                            className="w-full max-w-[40px] bg-gradient-to-t from-[#8b3d1b] to-[#c26d40] rounded-t-lg transition-all duration-300 group-hover:brightness-110"
-                          />
+                          <div className="flex min-h-0 w-full flex-1 items-end justify-center">
+                            <div
+                              style={{ height: `${heightPercent}%` }}
+                              className="w-full max-w-[40px] bg-gradient-to-t from-[#8b3d1b] to-[#c26d40] rounded-t-lg transition-all duration-300 group-hover:brightness-110"
+                            />
+                          </div>
                           <span className="text-[10px] font-medium text-[#7d6756] truncate max-w-full">
                             {item.period.length > 7 ? item.period.substring(5) : item.period}
                           </span>
