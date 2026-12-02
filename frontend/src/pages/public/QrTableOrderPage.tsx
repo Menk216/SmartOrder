@@ -16,7 +16,7 @@ import {
   ArrowRight,
   CheckCircle2
 } from 'lucide-react';
-import { catalogApi, bookingApi } from '../../api/client';
+import { catalogApi, bookingApi, getOrderRequestError } from '../../api/client';
 import { DiningTable, MenuItem, ReservationOrder, CreateOrderRequest } from '../../types';
 import { useCartStore } from '../../store/useCartStore';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -133,9 +133,8 @@ export const QrTableOrderPage: React.FC = () => {
       const res = await bookingApi.post<ReservationOrder>('/orders', orderPayload);
       setOrderSuccessData(res.data);
       clearCart();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.response?.data || 'Không thể gửi đơn gọi món vào bếp.';
-      setOrderError(typeof msg === 'string' ? msg : 'Lỗi khi gửi đơn gọi món.');
+    } catch (err) {
+      setOrderError(getOrderRequestError(err, 'Không thể gửi đơn gọi món vào bếp.'));
     } finally {
       setSubmittingOrder(false);
     }

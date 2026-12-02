@@ -10,6 +10,8 @@ import com.restaurant.booking.security.JwtAuthenticationFilter;
 import com.restaurant.booking.service.BookingOrderService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -47,13 +49,14 @@ class BookingCustomerControllerTest {
     @MockBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(longs = {-120, 3600})
     @DisplayName("API POST /api/v1/orders tạo đơn đặt bàn thành công")
     @WithMockUser(username = "customer1", roles = "CUSTOMER")
-    void testCreateOrder() throws Exception {
+    void testCreateOrder(long secondsFromNow) throws Exception {
         CreateOrderRequest request = CreateOrderRequest.builder()
                 .tableId(1L)
-                .reservationTime(Instant.now().plusSeconds(3600))
+                .reservationTime(Instant.now().plusSeconds(secondsFromNow))
                 .partySize(2)
                 .customerName("Nguyễn Văn B")
                 .customerEmail("vanb@gmail.com")
@@ -78,6 +81,20 @@ class BookingCustomerControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.orderCode").value("BV2026101701"))
                 .andExpect(jsonPath("$.tableNumber").value("Ban 01"));
+    }
+
+    @Test
+    @DisplayName("API trả về lỗi 400 khi thời gian đặt bàn sai định dạng")
+    @WithMockUser(username = "customer1", roles = "CUSTOMER")
+    void testCreateOrderWithMalformedReservationTime() throws Exception {
+        mockMvc.perform(post("/api/v1/orders")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tableId":1,"reservationTime":"29:65","partySize":2,"customerEmail":"customer@example.com"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Dữ liệu gửi lên không đúng định dạng."));
     }
 
     @Test

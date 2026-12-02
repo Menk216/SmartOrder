@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useCartStore } from '../../store/useCartStore';
-import { catalogApi, bookingApi } from '../../api/client';
+import { catalogApi, bookingApi, getOrderRequestError } from '../../api/client';
 import { DiningTable, PaymentMethod, CreateOrderRequest } from '../../types';
+import { getRestaurantDate, getTomorrowAtRestaurant, toReservationInstant } from '../../utils/reservationTime';
 import { Calendar, Utensils, CheckCircle2, AlertCircle, ArrowRight, MapPin, Info } from 'lucide-react';
 
 export const BookingAndOrderPage: React.FC = () => {
@@ -15,21 +16,17 @@ export const BookingAndOrderPage: React.FC = () => {
   const { items, clearCart, getTotalAmount, tableId: preselectedTableId, setTable } = useCartStore();
 
   const [tables, setTables] = useState<DiningTable[]>([]);
-  const [loadingTables, setLoadingTables] = useState(true);
+  const [tableLoadState, setTableLoadState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tableNotice, setTableNotice] = useState<string | null>(null);
 
-  // Form states
+  // Dữ liệu trên biểu mẫu
   const [selectedTableId, setSelectedTableId] = useState<number>(() => {
     if (queryTableId) return Number(queryTableId);
     return preselectedTableId || 0;
   });
-  const [date, setDate] = useState(() => {
-    const today = new Date();
-    today.setDate(today.getDate() + 1); // Mặc định ngày mai
-    return today.toISOString().split('T')[0];
-  });
+  const [date, setDate] = useState(() => getTomorrowAtRestaurant(new Date()));
   const [time, setTime] = useState('18:30');
   const [partySize, setPartySize] = useState(4);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('VNPAY');
@@ -43,43 +40,43 @@ export const BookingAndOrderPage: React.FC = () => {
   useEffect(() => {
     const fetchTables = async () => {
       try {
-        setLoadingTables(true);
+        setTableLoadState('loading');
         const res = await catalogApi.get<DiningTable[]>('/tables');
         const tableList = res.data;
-        setTables(tableList);
+        if (!Array.isArray(tableList)) {
+          throw new Error('Phản hồi danh sách bàn không hợp lệ.');
+        }
 
         const targetId = queryTableId ? Number(queryTableId) : preselectedTableId;
-        if (targetId) {
-          const matched = tableList.find((t) => t.id === targetId);
-          if (matched) {
-            if (matched.status === 'AVAILABLE') {
-              setSelectedTableId(matched.id);
-              setTable(matched.id, matched.tableNumber);
-            } else {
-              setTableNotice(`Bàn ${matched.tableNumber} hiện ${matched.status === 'OCCUPIED' ? 'đang có khách' : 'đã có người đặt'}. Quý khách vui lòng chọn bàn còn trống khác.`);
-              const firstAvail = tableList.find((t) => t.status === 'AVAILABLE');
-              if (firstAvail) {
-                setSelectedTableId(firstAvail.id);
-                setTable(firstAvail.id, firstAvail.tableNumber);
-              }
+        const matched = targetId ? tableList.find((t) => t.id === targetId) : undefined;
+        if (matched) {
+          if (matched.status === 'AVAILABLE') {
+            setSelectedTableId(matched.id);
+            setTable(matched.id, matched.tableNumber);
+          } else {
+            setTableNotice(`Bàn ${matched.tableNumber} hiện ${matched.status === 'OCCUPIED' ? 'đang có khách' : 'đã có người đặt'}. Quý khách vui lòng chọn bàn còn trống khác.`);
+            const firstAvail = tableList.find((t) => t.status === 'AVAILABLE');
+            if (firstAvail) {
+              setSelectedTableId(firstAvail.id);
+              setTable(firstAvail.id, firstAvail.tableNumber);
             }
-            return;
+          }
+        } else {
+          // Ưu tiên chọn bàn trống có sức chứa phù hợp với số lượng khách mặc định.
+          const suitableTable = tableList.find((t) => t.status === 'AVAILABLE' && t.capacity >= 4)
+            || tableList.find((t) => t.status === 'AVAILABLE');
+          if (suitableTable) {
+            setSelectedTableId(suitableTable.id);
+            setTable(suitableTable.id, suitableTable.tableNumber);
+          } else if (tableList.length > 0) {
+            setSelectedTableId(tableList[0].id);
           }
         }
-
-        // Ưu tiên chọn bàn trống có sức chứa phù hợp với số lượng khách (partySize)
-        const suitableTable = tableList.find((t) => t.status === 'AVAILABLE' && t.capacity >= 4)
-          || tableList.find((t) => t.status === 'AVAILABLE');
-        if (suitableTable) {
-          setSelectedTableId(suitableTable.id);
-          setTable(suitableTable.id, suitableTable.tableNumber);
-        } else if (tableList.length > 0) {
-          setSelectedTableId(tableList[0].id);
-        }
+        setTables(tableList);
+        setTableLoadState('loaded');
       } catch (err) {
         console.error('Lỗi khi tải danh sách bàn', err);
-      } finally {
-        setLoadingTables(false);
+        setTableLoadState('failed');
       }
     };
     fetchTables();
@@ -90,6 +87,8 @@ export const BookingAndOrderPage: React.FC = () => {
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (tableLoadState !== 'loaded') return;
+
     if (!selectedTableId) {
       setError('Vui lòng chọn bàn ăn bạn muốn đặt.');
       return;
@@ -105,10 +104,9 @@ export const BookingAndOrderPage: React.FC = () => {
       return;
     }
 
-    // Chuyển date và time thành ISO string
-    const reservationDateTime = new Date(`${date}T${time}:00`);
-    if (reservationDateTime.getTime() < Date.now() - 5 * 60 * 1000) {
-      setError('Thời gian dùng bữa phải từ thời điểm hiện tại trở đi.');
+    const reservationDateTime = toReservationInstant(date, time);
+    if (!reservationDateTime) {
+      setError('Vui lòng chọn ngày và giờ dùng bữa hợp lệ.');
       return;
     }
 
@@ -142,9 +140,8 @@ export const BookingAndOrderPage: React.FC = () => {
       navigate('/my-orders', {
         state: { newOrderCode: createdOrder.orderCode },
       });
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.response?.data || 'Có lỗi xảy ra khi tạo đơn đặt bàn.';
-      setError(typeof msg === 'string' ? msg : 'Không thể hoàn tất đặt bàn.');
+    } catch (err) {
+      setError(getOrderRequestError(err, 'Không thể hoàn tất đặt bàn.'));
     } finally {
       setSubmitting(false);
     }
@@ -188,15 +185,16 @@ export const BookingAndOrderPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#462c1a] uppercase tracking-wider mb-2">
+                <label htmlFor="reservation-date" className="block text-xs font-bold text-[#462c1a] uppercase tracking-wider mb-2">
                   Ngày Dùng Bữa *
                 </label>
                 <div className="relative">
                   <input
+                    id="reservation-date"
                     type="date"
                     required
                     value={date}
-                    min={new Date().toISOString().split('T')[0]}
+                    min={getRestaurantDate(new Date())}
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-4 py-3 bg-[#faf7f2] border border-[#d1c2b4] rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-[#8B1E0F] text-[#462c1a]"
                   />
@@ -204,11 +202,12 @@ export const BookingAndOrderPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#462c1a] uppercase tracking-wider mb-2">
-                  Giờ Dùng Bữa *
+                <label htmlFor="reservation-time" className="block text-xs font-bold text-[#462c1a] uppercase tracking-wider mb-2">
+                  Giờ Dùng Bữa (giờ Việt Nam) *
                 </label>
                 <div className="relative">
                   <input
+                    id="reservation-time"
                     type="time"
                     required
                     value={time}
@@ -244,15 +243,19 @@ export const BookingAndOrderPage: React.FC = () => {
                 <MapPin className="w-5 h-5 text-[#8B1E0F]" />
                 <span>2. Chọn Vị Trí Bàn Ăn</span>
               </h2>
-              {selectedTable && (
+              {tableLoadState === 'loaded' && selectedTable && (
                 <span className="text-xs font-bold px-3 py-1 bg-[#8B1E0F]/10 text-[#8B1E0F] rounded-full">
                   Đã chọn: Bàn {selectedTable.tableNumber} ({selectedTable.area})
                 </span>
               )}
             </div>
 
-            {loadingTables ? (
+            {tableLoadState === 'loading' ? (
               <div className="p-8 text-center text-sm text-[#7d6756]">Đang tải sơ đồ bàn...</div>
+            ) : tableLoadState === 'failed' ? (
+              <p role="alert" className="p-8 text-center text-sm text-red-700">
+                Không tải được danh sách bàn. Vui lòng tải lại trang để thử lại.
+              </p>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {tables.map((table) => {
@@ -466,7 +469,7 @@ export const BookingAndOrderPage: React.FC = () => {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || tableLoadState !== 'loaded'}
               className="w-full flex items-center justify-center gap-2 py-4 px-6 rounded-2xl text-white font-bold text-sm bg-[#8B1E0F] hover:bg-[#70180B] active:scale-[0.99] transition shadow-lg disabled:opacity-50"
             >
               <span>{submitting ? 'Đang Xử Lý...' : 'Xác Nhận Đặt Bàn & Gửi Email'}</span>

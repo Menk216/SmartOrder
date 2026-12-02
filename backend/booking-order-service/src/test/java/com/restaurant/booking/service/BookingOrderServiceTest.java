@@ -55,6 +55,20 @@ class BookingOrderServiceTest {
     }
 
     @Test
+    @DisplayName("Từ chối thời gian đặt bàn đã qua hơn 5 phút trước khi truy cập dữ liệu")
+    void testCreateOrderRejectsExpiredReservationTime() {
+        CreateOrderRequest request = CreateOrderRequest.builder()
+                .reservationTime(Instant.now().minus(6, ChronoUnit.MINUTES))
+                .build();
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> bookingOrderService.createOrder(1L, request));
+
+        assertEquals("Thời gian đặt bàn đã qua. Vui lòng chọn giờ khác.", exception.getMessage());
+        verifyNoInteractions(orderRepository, lockRepository, catalogTableClient);
+    }
+
+    @Test
     @DisplayName("Tạo đơn đặt bàn kèm gọi món thành công và tính đúng tổng tiền")
     void testCreateOrderSuccess() {
         CreateOrderRequest request = CreateOrderRequest.builder()

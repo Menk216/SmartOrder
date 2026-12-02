@@ -1,5 +1,19 @@
 import axios, { AxiosInstance } from 'axios';
 
+export function getOrderRequestError(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError<{ message?: unknown; messages?: { reservationTime?: unknown } }>(error)) {
+    return fallback;
+  }
+
+  if (!error.response || error.response.status >= 500) {
+    return 'Không thể xác nhận kết quả gửi đơn. Vui lòng kiểm tra lịch sử đơn trước khi thử lại.';
+  }
+
+  const { data } = error.response;
+  const message = data?.messages?.reservationTime ?? data?.message;
+  return typeof message === 'string' && message.trim() ? message : fallback;
+}
+
 // Helper để lấy Token hiện tại từ localStorage
 const getAuthToken = (): string | null => {
   try {

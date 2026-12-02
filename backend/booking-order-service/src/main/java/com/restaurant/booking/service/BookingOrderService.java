@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class BookingOrderService {
 
+    private static final Duration RESERVATION_TIME_TOLERANCE = Duration.ofMinutes(5);
+
     private final ReservationOrderRepository orderRepository;
     private final TableReservationLockRepository lockRepository;
     private final CatalogTableClient catalogTableClient;
@@ -36,11 +38,12 @@ public class BookingOrderService {
 
     @Transactional
     public OrderDto createOrder(Long userId, CreateOrderRequest request) {
-        if (request.getReservationTime() == null) {
+        Instant reservationTime = request.getReservationTime();
+        if (reservationTime == null) {
             throw new IllegalArgumentException("Thời gian đặt bàn không được để trống.");
         }
-        if (request.getReservationTime().isBefore(Instant.now().minus(Duration.ofMinutes(5)))) {
-            throw new IllegalArgumentException("Thời gian đặt bàn phải từ thời điểm hiện tại trở đi.");
+        if (reservationTime.isBefore(Instant.now().minus(RESERVATION_TIME_TOLERANCE))) {
+            throw new IllegalArgumentException("Thời gian đặt bàn đã qua. Vui lòng chọn giờ khác.");
         }
 
         // Đồng bộ đa luồng trên cùng 1 bàn để ngăn chặn race condition khi gửi đồng thời
@@ -50,8 +53,8 @@ public class BookingOrderService {
             acquireTableLock(request.getTableId());
 
             // 1. Kiểm tra chống trùng lịch đặt bàn trên cùng 1 bàn trong khoảng +/- 2 giờ
-            Instant startTime = request.getReservationTime().minus(2, ChronoUnit.HOURS);
-            Instant endTime = request.getReservationTime().plus(2, ChronoUnit.HOURS);
+            Instant startTime = reservationTime.minus(2, ChronoUnit.HOURS);
+            Instant endTime = reservationTime.plus(2, ChronoUnit.HOURS);
 
             boolean hasConflict = orderRepository.existsConflictingReservation(request.getTableId(), startTime, endTime);
             if (hasConflict) {
@@ -105,7 +108,7 @@ public class BookingOrderService {
                     .customerPhone(resolvedCustomerPhone)
                     .tableId(request.getTableId())
                     .tableNumber(tableNumber)
-                    .reservationTime(request.getReservationTime())
+                    .reservationTime(reservationTime)
                     .partySize(request.getPartySize())
                     .status(OrderStatus.PENDING)
                     .paymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : PaymentMethod.VNPAY)

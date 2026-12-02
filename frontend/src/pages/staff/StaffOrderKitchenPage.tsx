@@ -17,6 +17,7 @@ import { catalogApi, bookingApi } from '../../api/client';
 import { ReservationOrder, OrderStatus } from '../../types';
 import { StaffSidebar } from '../../components/layout/StaffSidebar';
 import { InvoicePreviewModal } from '../../components/common/InvoicePreviewModal';
+import { RESTAURANT_TIME_ZONE } from '../../utils/reservationTime';
 
 export const StaffOrderKitchenPage: React.FC = () => {
   const [orders, setOrders] = useState<ReservationOrder[]>([]);
@@ -397,11 +398,13 @@ export const StaffOrderKitchenPage: React.FC = () => {
                         <span className="text-[10px] text-[#8c6d60] flex items-center gap-1 mt-0.5">
                           <Clock className="w-3 h-3" />
                           {new Date(order.reservationTime).toLocaleTimeString('vi-VN', {
+                            timeZone: RESTAURANT_TIME_ZONE,
                             hour: '2-digit',
                             minute: '2-digit',
                           })}{' '}
                           -{' '}
                           {new Date(order.reservationTime).toLocaleDateString('vi-VN', {
+                            timeZone: RESTAURANT_TIME_ZONE,
                             day: '2-digit',
                             month: '2-digit',
                           })}

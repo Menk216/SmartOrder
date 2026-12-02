@@ -4,6 +4,7 @@ import { bookingApi } from '../../api/client';
 import { ReservationOrder } from '../../types';
 import { Clock, MapPin, CheckCircle, Clock4, AlertCircle, RefreshCw, Utensils, CreditCard, FileText } from 'lucide-react';
 import { InvoicePreviewModal } from '../../components/common/InvoicePreviewModal';
+import { RESTAURANT_TIME_ZONE } from '../../utils/reservationTime';
 
 export const MyOrdersHistoryPage: React.FC = () => {
   const location = useLocation();
@@ -151,6 +152,7 @@ export const MyOrdersHistoryPage: React.FC = () => {
         <div className="space-y-6">
           {orders.map((order) => {
             const formattedDate = new Date(order.reservationTime).toLocaleString('vi-VN', {
+              timeZone: RESTAURANT_TIME_ZONE,
               hour: '2-digit',
               minute: '2-digit',
               day: '2-digit',

@@ -14,6 +14,7 @@ import {
 import { catalogApi, bookingApi } from '../../api/client';
 import { DiningTable, TableStatus, ReservationOrder } from '../../types';
 import { StaffSidebar } from '../../components/layout/StaffSidebar';
+import { getRestaurantDate, RESTAURANT_TIME_ZONE } from '../../utils/reservationTime';
 
 export const StaffTableManagementPage: React.FC = () => {
   const [tables, setTables] = useState<DiningTable[]>([]);
@@ -343,6 +344,7 @@ export const StaffTableManagementPage: React.FC = () => {
             {filteredTables.map((table) => {
               const color = getStatusColor(table.status);
               const activeOrder = getActiveOrderByTable(table.id, table.tableNumber);
+              const reservationTime = activeOrder ? new Date(activeOrder.reservationTime) : null;
               const isUpdating = updatingTableId === table.id;
 
               return (
@@ -381,7 +383,7 @@ export const StaffTableManagementPage: React.FC = () => {
                     </div>
 
                     {/* Thông tin đơn gắn với bàn nếu có */}
-                    {activeOrder && (
+                    {activeOrder && reservationTime && Number.isFinite(reservationTime.getTime()) && (
                       <div className="mt-2.5 bg-white p-2.5 rounded-xl border border-[#e8dbce] text-[11px] space-y-1">
                         <div className="flex justify-between items-center text-[#462c1a] font-bold">
                           <span className="truncate max-w-[120px]">{activeOrder.customerName}</span>
@@ -391,18 +393,14 @@ export const StaffTableManagementPage: React.FC = () => {
                           <div className="flex items-center gap-1">
                             <Clock className="w-3 h-3 text-[#b84a28]" />
                             <span>
-                              {new Date(activeOrder.reservationTime).toLocaleDateString('vi-VN', {
-                                day: '2-digit',
-                                month: '2-digit',
-                              }) === new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
-                                ? new Date(activeOrder.reservationTime).toLocaleTimeString('vi-VN', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })
-                                : `${new Date(activeOrder.reservationTime).toLocaleTimeString('vi-VN', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })} (${new Date(activeOrder.reservationTime).toLocaleDateString('vi-VN', {
+                              {reservationTime.toLocaleTimeString('vi-VN', {
+                                timeZone: RESTAURANT_TIME_ZONE,
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                              {getRestaurantDate(reservationTime) !== getRestaurantDate(new Date()) &&
+                                ` (${reservationTime.toLocaleDateString('vi-VN', {
+                                    timeZone: RESTAURANT_TIME_ZONE,
                                     day: '2-digit',
                                     month: '2-digit',
                                   })})`}

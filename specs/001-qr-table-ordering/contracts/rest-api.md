@@ -82,10 +82,13 @@ Xử lý đặt bàn trước, tạo order gọi món, gửi **Email xác nhận
 | `GET` | `/api/v1/orders/{id}/invoice.pdf` | `Logged-in User`, `Staff`, `Admin` | Xuất và tải tệp hóa đơn PDF tiếng Việt có dấu |
 
 **Mẫu yêu cầu Đặt bàn & Gọi món (`POST /api/v1/orders`)**:
+
+Trường `reservationTime` nhận thời điểm ISO 8601 có múi giờ. Ví dụ dưới đây tương ứng 18:30 theo giờ Việt Nam. Dịch vụ chấp nhận độ lệch tối đa 5 phút về quá khứ so với đồng hồ máy chủ.
+
 ```json
 {
   "tableId": 3,
-  "reservationTime": "2026-10-14T18:30:00Z",
+  "reservationTime": "2026-10-14T11:30:00Z",
   "partySize": 4,
   "note": "Bàn gần cửa sổ, có trẻ em",
   "items": [
