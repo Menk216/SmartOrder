@@ -3,7 +3,6 @@ package com.restaurant.booking.dto;
 import com.restaurant.booking.entity.PaymentMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +25,6 @@ public class CreateOrderRequest {
     private Long tableId;
 
     @NotNull(message = "reservationTime is required")
-    @FutureOrPresent(message = "reservationTime must be in the present or future")
     private Instant reservationTime;
 
     @Min(value = 1, message = "partySize must be at least 1")
