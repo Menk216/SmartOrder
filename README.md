@@ -1,120 +1,175 @@
-# HỆ THỐNG QUẢN LÝ ĐẶT BÀN VÀ GỌI MÓN TRỰC TUYẾN - NHÀ HÀNG BẾP VIỆT
-### ĐỒ ÁN MÔN HỌC CHUYÊN ĐỀ J2EE (MICROSERVICES SPRING BOOT 3 & REACT 19)
+# SmartOrder | Nhà hàng Ẩm thực Bếp Việt
 
----
+**Hệ thống quản lý đặt bàn và gọi món trực tuyến**
 
-## 1. TỔNG QUAN ĐỀ TÀI
+Đồ án học phần **Chuyên đề J2EE** · Khoa Công nghệ Thông tin, Trường Đại học Sài Gòn
 
-Hệ thống quản lý đặt bàn và gọi món trực tuyến cho **Nhà Hàng Ẩm Thực Bếp Việt** được thiết kế và xây dựng theo mô hình kiến trúc **Microservices** hiện đại, phân tách rõ ràng giữa Backend (Java 17 / Spring Boot 3.4) và Frontend (React 19 / TypeScript / Vite / Tailwind CSS).
+Giảng viên hướng dẫn **Thầy Nguyễn Thanh Phước** · Tháng 12 năm 2026
 
-Hệ thống phục vụ đầy đủ 4 nhóm đối tượng người dùng:
-1. **Khách vãng lai (Anonymous)**: Duyệt thực đơn 22 món ăn ẩm thực Việt Nam theo danh mục, tra cứu sơ đồ bàn trống theo khu vực (Tầng 1, Tầng 2, VIP), quét mã QR tại bàn để xem món, trò chuyện và nhờ Trợ lý AI tư vấn mâm cơm gia đình.
-2. **Khách hàng đã đăng nhập (CUSTOMER)**: Đăng ký/đăng nhập thường hoặc đăng nhập 1-click bằng Google OAuth2, đặt bàn trước (chống trùng khung giờ), thêm món vào giỏ hàng và gửi đơn gọi món, thanh toán trực tuyến qua cổng VNPAY Sandbox, xem lịch sử đơn và tải hóa đơn PDF tiếng Việt.
-3. **Nhân viên nhà hàng (STAFF)**: Quản lý sơ đồ bàn trực quan, tiếp nhận và check-in khách, màn hình Bếp KDS (Kitchen Order Board) điều phối tiến độ món (Đang nấu -> Đã phục vụ -> Hoàn tất).
-4. **Quản trị viên (ADMIN)**: Toàn quyền CRUD thực đơn món ăn (tải ảnh Cloudinary), quản lý sơ đồ bàn và xuất ảnh PNG mã QR bàn, quản lý tài khoản người dùng, xem bảng điều khiển thống kê doanh thu và Top món bán chạy.
+SmartOrder kết nối khách hàng, nhân viên phục vụ, bếp và quản lý trên cùng một hệ thống. Khách có thể đặt bàn trước hoặc mở thực đơn bằng mã QR tại bàn. Khi đơn được gửi, nhân viên tiếp nhận trên màn hình bếp, cập nhật tiến độ và theo dõi trạng thái thanh toán. Quản lý dùng dữ liệu đơn hàng để xem doanh thu và các món bán chạy.
 
----
+**[Mở SmartOrder trên production](http://129.221.213.52:5173/)**
 
-## 2. KIẾN TRÚC HỆ THỐNG & CỔNG DỊCH VỤ (PORTS MAPPING)
+[Khởi chạy](#khởi-chạy) · [Kịch bản demo](#kịch-bản-demo) · [Kiến trúc hệ thống](#kiến-trúc-hệ-thống) · [Kiểm thử và triển khai](#kiểm-thử-và-triển-khai) · [Tài liệu đồ án](#tài-liệu-đồ-án)
 
-Hệ thống được tổ chức thành cổng định tuyến API Gateway, 3 Backend Microservices độc lập, tầng đệm Redis Cache và 1 Frontend Client:
+![Màn hình thực đơn tại bàn T01 với các danh mục và giá món](docs/report_assets/ui_screens/hinh_12_user_qr_order.png)
 
-| Thành phần | Thư mục | Cổng mặc định | Chức năng chính |
-|---|---|---|---|
-| **API Gateway** | `backend/api-gateway` | `8080` | Cổng định tuyến tập trung Spring Cloud Gateway cho toàn bộ REST API & WebSocket, chuẩn hóa lỗi, Correlation ID, CORS và chặn đường dẫn nội bộ |
-| **Auth & User Service** | `backend/auth-user-service` | `8081` | Đăng ký, đăng nhập, Google OAuth2, cấp phát & xác thực JWT Token, quản lý phân quyền |
-| **Catalog & Table Service** | `backend/catalog-table-service` | `8082` | CRUD thực đơn (tích hợp Redis Cache), tải ảnh lên Cloudinary, quản lý bàn ăn, sinh mã QR (Google ZXing), Trợ lý AI gợi ý món ăn |
-| **Booking & Order Service** | `backend/booking-order-service` | `8083` | Đặt bàn, gọi món, cập nhật trạng thái Bếp, thanh toán VNPAY Sandbox (HMAC-SHA512), gửi email HTML qua Gmail SMTP, xuất hóa đơn PDF (OpenPDF), thống kê doanh thu |
-| **Frontend Client** | `frontend` | `5173` | Giao diện người dùng React 19 + TypeScript + Vite + Tailwind CSS kết nối qua một cổng API Gateway duy nhất |
-| **Tầng đệm bộ nhớ** | Redis 7 | `6379` | Lưu đệm danh sách thực đơn, chi tiết món ăn và danh mục món cho Catalog Service (tự động fallback CSDL nếu Redis tạm gián đoạn) |
-| **Cơ sở dữ liệu Cloud** | TiDB Cloud (Serverless) | `4000` | CSDL MySQL 8.0 Cloud miễn phí (hoặc H2 in-memory chế độ MySQL khi chạy cục bộ) |
+## Chức năng theo vai trò
 
----
+| Người dùng | Chức năng | Đường dẫn |
+| --- | --- | --- |
+| Khách vãng lai | Xem thực đơn, tra cứu bàn, mở thực đơn theo mã QR và nhận gợi ý món theo số người, khẩu vị, ngân sách | `/menu`, `/tables`, `/table/T01` |
+| Khách hàng · `CUSTOMER` | Đăng ký hoặc đăng nhập, đặt bàn trước, gửi đơn gọi món, thanh toán VNPAY Sandbox, xem lịch sử và tải hóa đơn PDF | `/login`, `/booking`, `/my-orders` |
+| Nhân viên · `STAFF` | Tiếp nhận khách, cập nhật sơ đồ bàn, điều phối món trên màn hình bếp (KDS) và xác nhận thu tiền mặt | `/staff/tables`, `/staff/orders` |
+| Quản trị viên · `ADMIN` | Quản lý thực đơn, ảnh món, bàn và mã QR, tài khoản, doanh thu và món bán chạy | `/admin/menu`, `/admin/tables`, `/admin/users`, `/admin/stats` |
 
-## 3. HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY NHANH
+Trang QR mở công khai. Đăng nhập trước khi gửi đơn từ giỏ hàng vì API tạo đơn yêu cầu JWT.
 
-### Yêu cầu môi trường:
-- **Node.js**: v18+ (khuyến nghị dùng v20 hoặc v24)
-- **Java JDK**: 17 LTS
-- **Maven**: Đã tích hợp sẵn Maven Wrapper (`mvnw.cmd` / `./mvnw`), không cần cài thêm Maven bên ngoài.
+## Khởi chạy
 
-### Khởi chạy toàn bộ hệ thống trong 1 cửa sổ Terminal:
-Tại thư mục gốc của dự án:
+Nếu chưa có mã nguồn, chạy các lệnh sau trong PowerShell.
 
 ```powershell
+git clone https://github.com/zaikaman/SmartOrder.git
+Set-Location SmartOrder
+```
+
+Từ thư mục gốc, tạo `.env` nếu chưa có.
+
+```powershell
+if (-not (Test-Path -LiteralPath '.env')) {
+    Copy-Item -LiteralPath '.env.example' -Destination '.env'
+}
+```
+
+### Docker Compose
+
+Cần Docker đang hoạt động và có lệnh `docker compose`. Cách này chạy trọn hệ thống với MySQL, Redis, RabbitMQ và giao diện được phục vụ qua Nginx.
+
+1. Đặt `RABBITMQ_PASSWORD` trong `.env` trước lần khởi động đầu tiên. Có thể tạo mật khẩu bằng lệnh PowerShell `[Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')`.
+2. Khởi động và kiểm tra trạng thái các container.
+
+   ```powershell
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+3. Mở [giao diện SmartOrder](http://localhost:5173) sau khi các dịch vụ đã đăng ký với Eureka. Dùng `docker compose logs -f` để xem log và `docker compose down` để dừng hệ thống.
+
+### Chạy mã nguồn trên Windows
+
+Cần **JDK 17** và **Node.js 24** theo cấu hình CI. Dự án có sẵn Maven Wrapper. Khi để trống các cấu hình kết nối cơ sở dữ liệu, ba dịch vụ nghiệp vụ dùng H2 in-memory riêng. Dữ liệu phát sinh trong phiên chạy mất khi dừng dịch vụ. Nếu không chạy Redis, có thể đặt `CACHE_TYPE=none` trong `.env`.
+
+```powershell
+npm ci
+npm ci --prefix frontend
 npm run start
 ```
 
-Lệnh trên sẽ tự động:
-1. Giải phóng các cổng `8080`, `8081`, `8082`, `8083`, `5173` nếu có tiến trình chiếm dụng (`clean-ports.js`).
-2. Nạp toàn bộ biến môi trường từ tệp `.env`.
-3. Khởi động đồng thời API Gateway, cả 3 Spring Boot Microservices và máy chủ Frontend Vite.
+`npm run start` nạp `.env`, khởi động năm ứng dụng Spring và Vite. Script khởi động có bước dọn tiến trình đang nghe trên các cổng SmartOrder, vì vậy hãy dừng phiên Docker Compose trước khi chuyển sang cách này. Nhấn `Ctrl+C` để dừng phiên chạy. Muốn kiểm tra đồng bộ bếp và sơ đồ bàn với cách chạy mã nguồn, bật RabbitMQ và `REALTIME_ENABLED` theo [hướng dẫn cấu hình thời gian thực](specs/001-qr-table-ordering/quickstart.md#4-cập-nhật-thời-gian-thực-cho-bếp-và-sơ-đồ-bàn).
 
-Sau khi khởi động xong, mở trình duyệt truy cập: **`http://localhost:5173`**
+Các địa chỉ dùng chung cho hai cách chạy là [giao diện trên cổng 5173](http://localhost:5173), [trạng thái API Gateway](http://localhost:8080/actuator/health) và [bảng đăng ký Eureka](http://localhost:8761). Để quét QR từ điện thoại, đặt `FRONTEND_BASE_URL` thành địa chỉ giao diện mà điện thoại truy cập được rồi sinh lại mã QR.
 
-*(Nhấn `Ctrl + C` để dừng toàn bộ các dịch vụ).*
+### Cấu hình tích hợp
 
----
+| Tích hợp | Biến môi trường |
+| --- | --- |
+| MySQL hoặc TiDB ngoài Compose | `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*` cho các cấu hình JDBC riêng |
+| Đăng nhập Google | `GOOGLE_CLIENT_ID` ở Auth và `VITE_GOOGLE_CLIENT_ID` khi dựng frontend |
+| VNPAY Sandbox | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL` |
+| Cloudinary | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
+| Gmail SMTP | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` |
+| Gợi ý món bằng Gemini | `GEMINI_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` |
+| Frontend triển khai riêng | `VITE_API_GATEWAY_URL` trỏ tới Gateway và kết thúc bằng `/api/v1`. Có thể đặt `VITE_REALTIME_URL` khi WebSocket dùng địa chỉ riêng. |
 
-## 4. TÀI KHOẢN MẪU CÓ SẴN (SEEDED ACCOUNTS)
+Xem chú thích của từng biến trong [tệp cấu hình mẫu](.env.example). Với Docker Compose, đối chiếu biến được truyền vào container hoặc lúc dựng frontend trong [cấu hình Compose](docker-compose.yml) và [Dockerfile của frontend](frontend/Dockerfile).
 
-Hệ thống đã khởi tạo sẵn 3 tài khoản tương ứng với 3 vai trò để chấm bài và trải nghiệm:
+## Kịch bản demo
 
-| Vai trò | Tên đăng nhập (`username`) | Mật khẩu (`password`) | Chức năng trải nghiệm |
-|---|---|---|---|
-| **Anonymous** | *(Không cần đăng nhập)* | - | Xem thực đơn, quét mã QR tại bàn, tra cứu bàn trống, AI gợi ý mâm cơm |
-| **Customer** | `khachhang` *(hoặc `customer`)* | `123456` | Đặt bàn trước, gọi món, thanh toán VNPAY, nhận email xác nhận, tải PDF hóa đơn |
-| **Staff** | `staff01` *(hoặc `staff`)* | `123456` | Quản lý sơ đồ bàn nhân viên (`/staff/tables`), màn hình Bếp KDS (`/staff/orders`) |
-| **Admin** | `admin` | `123456` | Quản trị menu tải ảnh Cloudinary (`/admin/menu`), quản lý bàn & QR (`/admin/tables`), thống kê doanh thu (`/admin/stats`), quản trị người dùng (`/admin/users`) |
+Các tài khoản dưới đây do ứng dụng khởi tạo cho môi trường trình diễn cục bộ.
 
----
+| Vai trò | Tên đăng nhập | Mật khẩu demo |
+| --- | --- | --- |
+| Khách hàng | `khachhang` | `123456` |
+| Nhân viên | `staff01` | `123456` |
+| Quản trị viên | `admin` | `123456` |
 
-## 5. HƯỚNG DẪN KIỂM THỬ THANH TOÁN VNPAY SANDBOX
+1. **Khách tại bàn.** Mở `/table/T01` để thấy thực đơn gắn với bàn T01. Chọn món, thêm ghi chú khẩu vị và đăng nhập để gửi đơn.
+2. **Khách đặt bàn trước.** Mở `/booking`, chọn bàn trống, thời gian, số khách và món. Với VNPAY Sandbox đã cấu hình, hoàn tất thanh toán thử, sau đó vào `/my-orders` để kiểm tra kết quả và mở hóa đơn PDF.
+3. **Nhân viên.** Mở `/staff/orders` trong một phiên đăng nhập riêng để quan sát đơn mới. Xác nhận đơn, chuyển sang đang nấu rồi đã phục vụ. Nếu đơn chọn tiền mặt, xác nhận thu tiền trên màn hình bếp.
+4. **Quản trị viên.** Mở `/admin/tables` để xem và tải mã QR của bàn. Vào `/admin/stats` để xem doanh thu theo ngày hoặc tháng và các món bán chạy.
 
-Khi thực hiện thanh toán đơn hàng qua cổng **VNPAY Sandbox**, hệ thống chuyển hướng sang cổng thanh toán thử nghiệm của VNPAY. Sử dụng thông tin thẻ thử nghiệm sau:
+Bộ dữ liệu đi kèm báo cáo gồm **22 món, 10 bàn, 5 tài khoản và 25 đơn mẫu**. Để có lịch sử đơn phục vụ demo thống kê, dùng [hướng dẫn nạp dữ liệu trình diễn](docs/report-demo-data.md) cho MySQL hoặc TiDB. [Tệp dữ liệu SQL](data.sql) lưu bộ dữ liệu minh họa của đồ án.
 
-- **Ngân hàng**: NCB
-- **Số thẻ**: `9704198526191432198`
-- **Tên chủ thẻ**: `NGUYEN VAN A`
-- **Ngày phát hành**: `07/15`
-- **Mã xác thực OTP**: `123456`
+Ảnh từ báo cáo gồm [màn hình bếp KDS](docs/report_assets/ui_screens/hinh_06_staff_kds.png), [quản lý bàn và mã QR](docs/report_assets/ui_screens/hinh_05_admin_tables.png) và [thống kê doanh thu](docs/report_assets/ui_screens/hinh_08_admin_stats.png).
 
-Sau khi thanh toán thành công, VNPAY sẽ trả về trang kết quả trên hệ thống, đơn hàng tự động chuyển sang trạng thái đã thanh toán (`PAID`) và cho phép tải hóa đơn PDF ngay lập tức.
+## Kiến trúc hệ thống
 
----
+Frontend React gửi yêu cầu REST và mở kết nối WebSocket qua Spring Cloud Gateway. Gateway tìm địa chỉ dịch vụ qua Netflix Eureka, kiểm tra JWT trên tuyến yêu cầu xác thực, giới hạn tần suất bằng Redis và dùng Resilience4j trên các tuyến REST.
 
-## 6. KIỂM TRA CHẤT LƯỢNG TOÀN DỰ ÁN (AUTOMATED VERIFICATION)
+| Thành phần | Cổng mặc định | Trách nhiệm |
+| --- | --- | --- |
+| [Frontend](frontend/) | `5173` | React 19, TypeScript, Vite, Tailwind CSS |
+| [Service Registry](backend/service-registry/) | `8761` | Đăng ký và khám phá dịch vụ với Netflix Eureka |
+| [API Gateway](backend/api-gateway/) | `8080` | Cổng vào cho REST và WebSocket, định tuyến và kiểm soát truy cập ở biên |
+| [Auth & User](backend/auth-user-service/) | `8081` | Spring Security, JWT, BCrypt, Google Sign-In và quản lý tài khoản |
+| [Catalog & Table](backend/catalog-table-service/) | `8082` | Thực đơn với Redis Cache, quản lý bàn, QR bằng ZXing, ảnh Cloudinary và gợi ý món |
+| [Booking & Order](backend/booking-order-service/) | `8083` | Đặt bàn, gọi món, vận hành bếp, VNPAY, email, PDF và thống kê |
 
-Chạy lệnh sau tại thư mục gốc để kiểm tra toàn bộ Unit Test, Integration Test của 3 Microservices và kiểm tra bản dựng Frontend:
+Ba dịch vụ nghiệp vụ dùng **Java 17, Spring Boot 3.4 và Spring Data JPA**. Theo mô hình **Database per Service**, Auth sở hữu `auth_db` (`users`), Catalog sở hữu `catalog_db` (`menu_items`, `dining_tables`), còn Booking sở hữu `booking_db` (`reservation_orders`, `order_items` và bảng khóa đặt bàn). Booking tham chiếu bàn và món bằng ID, đồng thời lưu đơn giá tại thời điểm gọi món để các lần đổi giá sau đó không làm thay đổi đơn cũ. [Sơ đồ ERD trong báo cáo](docs/report_assets/diagrams/erd_diagram.png).
 
-```powershell
-npm run verify
+### Luồng đơn hàng và cập nhật thời gian thực
+
+Khi tiếp nhận yêu cầu đặt bàn, Booking khóa theo bàn trong giao dịch trước khi kiểm tra trùng khung giờ. Khi nhận kết quả VNPAY, dịch vụ đối chiếu chữ ký HMAC-SHA512 và số tiền với đơn hàng. OpenPDF kết xuất hóa đơn từ dữ liệu đơn hàng.
+
+Khi bật cập nhật thời gian thực, Catalog và Booking ghi thay đổi nghiệp vụ cùng bản ghi sự kiện vào một giao dịch. Module [Transactional Outbox](backend/realtime-outbox/) chuyển sự kiện đã lưu sang RabbitMQ và thử lại khi gửi lỗi. Trình duyệt nhận tín hiệu qua STOMP rồi đọc lại dữ liệu qua REST. Kênh cập nhật đơn yêu cầu quyền `STAFF` hoặc `ADMIN`.
+
+```mermaid
+sequenceDiagram
+    participant C as Khách hàng
+    participant G as API Gateway
+    participant B as Booking Service
+    participant D as Booking DB và Outbox
+    participant R as RabbitMQ
+    participant K as Màn hình bếp
+    C->>G: Gửi đơn
+    G->>B: Chuyển yêu cầu tạo đơn
+    B->>D: Lưu đơn và sự kiện trong một giao dịch
+    D-->>B: Giao dịch hoàn tất
+    B-->>G: Trả thông tin đơn
+    G-->>C: Xác nhận đã nhận đơn
+    B->>R: Gửi sự kiện từ Outbox
+    R-->>B: Phát tín hiệu qua STOMP relay
+    B-->>G: Chuyển tiếp qua WebSocket
+    G-->>K: Thông báo đơn đã thay đổi
+    K->>G: Tải lại danh sách đơn qua REST
 ```
 
----
+## Kiểm thử và triển khai
 
-## 7. HƯỚNG DẪN TRIỂN KHAI LÊN CLOUD
+| Lệnh | Phạm vi |
+| --- | --- |
+| `npm run verify` | Chạy kiểm thử Maven cho backend, kiểm tra kiểu TypeScript và dựng frontend bằng Vite |
+| `npm run verify:backend` | Chạy riêng kiểm thử backend |
+| `npm --prefix frontend test` | Chạy riêng bộ kiểm thử frontend bằng Vitest |
 
-### 7.1. Database Cloud: TiDB Cloud Serverless (Database per Service)
-- Đăng ký tài khoản miễn phí tại `https://tidbcloud.com`
-- Tạo 3 Cluster Serverless độc lập (tách riêng Database cho từng Microservice: `auth_db`, `catalog_db`, `booking_db`) hoặc chạy tách schema riêng trên MySQL 8.0 (`docker-compose.yml` dùng `backend/mysql/init-dbs.sql`).
-- Điền các biến `AUTH_DB_URL`/`AUTH_DB_USERNAME`/`AUTH_DB_PASSWORD`, `CATALOG_DB_*` và `BOOKING_DB_*` vào tệp `.env`.
+GitHub Actions kiểm tra thay đổi trên pull request và khi đẩy lên `main`. Khi có lượt đẩy lên `main` vượt qua bước kiểm tra, workflow dùng SSH để cập nhật Docker Compose trên Oracle Cloud VM, sau đó kiểm tra Eureka, Gateway và frontend. [Cấu hình GitHub Actions](.github/workflows/ci-cd.yml).
 
-### 7.2. Frontend: Triển khai lên Vercel
-1. Đẩy mã nguồn lên GitHub.
-2. Đăng nhập Vercel, tạo New Project và chọn thư mục `frontend`.
-3. Cấu hình Framework Preset: **Vite**.
-4. Thêm các biến môi trường:
-   - `VITE_API_GATEWAY_URL`: URL của API Gateway trên Oracle Cloud VM (ví dụ `http://<ORACLE_VM_HOST>:8080/api/v1`).
-   - `VITE_GOOGLE_CLIENT_ID`: Client ID Google OAuth2.
-5. Bấm **Deploy**.
+Phạm vi đồ án là một nhà hàng, với giao diện web và dữ liệu trình diễn. Báo cáo ghi nhận kiểm thử tải lớn và hỗ trợ nhiều chi nhánh là các hạng mục còn mở. Trước khi mở hệ thống ra Internet, cần vô hiệu hóa cơ chế tự tạo lại tài khoản demo và cấu hình khóa JWT riêng cho môi trường triển khai.
 
-### 7.3. Backend Microservices: Triển khai lên Oracle Cloud VM qua Docker Compose & CI/CD
-Toàn bộ 9 container (`service-registry`, `api-gateway`, `auth-user-service`, `catalog-table-service`, `booking-order-service`, `frontend`, `mysql`, `redis`, `rabbitmq`) được đóng gói qua `docker-compose.yml` cùng Dockerfile của từng dịch vụ:
-- `backend/service-registry/Dockerfile` (Eureka `:8761`)
-- `backend/api-gateway/Dockerfile` (`:8080`)
-- `backend/auth-user-service/Dockerfile` (`:8081`)
-- `backend/catalog-table-service/Dockerfile` (`:8082`)
-- `backend/booking-order-service/Dockerfile` (`:8083`)
+## Nhóm thực hiện
 
-Khi đẩy code lên nhánh `main`, pipeline `.github/workflows/ci-cd.yml` tự động chạy `npm run verify` (`25` bộ test BE + `3` bộ test FE), đồng bộ mã nguồn lên **Oracle Cloud VM** qua `rsync`, chạy `docker compose up -d --build --remove-orphans`, và kiểm tra đủ `4` dịch vụ đăng ký trên Eureka `:8761/eureka/apps` cùng Gateway `/actuator/health`.
+| Sinh viên | MSSV | Phụ trách chính |
+| --- | --- | --- |
+| **Đinh Phúc Thịnh** · Nhóm trưởng | `3122560072` | Đặt bàn, gọi món, KDS, VNPAY, API Gateway, Eureka và Outbox |
+| **Trịnh Thế Mạnh** | `3123410211` | Thực đơn, bàn, mã QR, Redis Cache, Cloudinary, Gemini và mô hình dữ liệu |
+| **Nguyễn Hoàng Sang** | `3122410356` | Xác thực, quản lý người dùng, hóa đơn PDF, email, thống kê và CI/CD |
+
+Nhóm ghi nhận mức đóng góp đồng đều trong báo cáo đồ án.
+
+## Tài liệu đồ án
+
+- [Báo cáo đồ án SmartOrder (Word)](Bao_cao_SmartOrder.docx)
+- [Slide bảo vệ đồ án SmartOrder (PowerPoint)](Bao_cao_SmartOrder.pptx)
+- [Kế hoạch kỹ thuật](specs/001-qr-table-ordering/plan.md) và [mô hình dữ liệu](specs/001-qr-table-ordering/data-model.md)
+- [Đặc tả REST API giai đoạn thiết kế](specs/001-qr-table-ordering/contracts/rest-api.md) và [hướng dẫn cấu hình mở rộng](specs/001-qr-table-ordering/quickstart.md)
