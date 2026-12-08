@@ -95,6 +95,9 @@ services:
       AUTH_DB_USERNAME: restaurant_user
       AUTH_DB_PASSWORD: restaurant_password
       JWT_SECRET: *user-jwt-secret
+      APP_BOOTSTRAP_ADMIN_USERNAME: ${APP_BOOTSTRAP_ADMIN_USERNAME:-}
+      APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-}
+      APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
       EUREKA_PREFER_IP_ADDRESS: "true"
@@ -164,8 +167,8 @@ services:
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
       EUREKA_PREFER_IP_ADDRESS: "true"
-      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-DEMOV210}
-      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-RAOEXHYVSDDIIENYWSLDIIZTANXUXZFJ}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
       VNPAY_PAY_URL: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:5173/payment/vnpay-return}
       MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}

@@ -211,7 +211,7 @@ class BookingOrderServiceTest {
     void testCreateOrderTableOccupied() {
         CreateOrderRequest request = CreateOrderRequest.builder()
                 .tableId(1L)
-                .reservationTime(testTime)
+                .reservationTime(Instant.now().plusSeconds(3600))
                 .partySize(2)
                 .build();
 

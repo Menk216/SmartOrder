@@ -55,4 +55,9 @@ public class StaffOrderController {
         OrderDto updated = bookingOrderService.payCash(id);
         return ResponseEntity.ok(updated);
     }
+
+    @PostMapping("/{id}/check-in")
+    public ResponseEntity<OrderDto> checkIn(@PathVariable Long id) {
+        return ResponseEntity.ok(bookingOrderService.checkIn(id));
+    }
 }

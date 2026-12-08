@@ -4,6 +4,7 @@ import com.restaurant.booking.dto.PaymentCallbackResultDto;
 import com.restaurant.booking.dto.VnPayCreatePaymentRequest;
 import com.restaurant.booking.dto.VnPayCreatePaymentResponse;
 import com.restaurant.booking.entity.ReservationOrder;
+import com.restaurant.booking.entity.PaymentStatus;
 import com.restaurant.booking.repository.ReservationOrderRepository;
 import com.restaurant.booking.service.PdfInvoiceService;
 import com.restaurant.booking.service.VnPayService;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -35,7 +37,7 @@ public class PaymentController {
         if (auth != null && auth.getCredentials() instanceof Long) {
             return (Long) auth.getCredentials();
         }
-        return 1L;
+        throw new AccessDeniedException("Không xác định được tài khoản.");
     }
 
     private boolean isStaffOrAdmin(Authentication auth) {
@@ -72,7 +74,7 @@ public class PaymentController {
 
         // Nếu là khách hàng bình thường thì chỉ được thanh toán cho đơn của chính mình
         if (!privileged && !order.getUserId().equals(userId)) {
-            throw new IllegalArgumentException("Bạn không có quyền thanh toán cho đơn hàng này.");
+            throw new AccessDeniedException("Bạn không có quyền thanh toán cho đơn hàng này.");
         }
 
         String ip = request.getIpAddress();
@@ -87,11 +89,17 @@ public class PaymentController {
     /**
      * Endpoint tiếp nhận kết quả thanh toán từ VNPAY (cho phép truy cập công khai qua GET và POST).
      */
-    @RequestMapping(value = {"/api/v1/payments/vnpay/return", "/api/v1/payments/vnpay/callback"}, method = {RequestMethod.GET, RequestMethod.POST})
+    @RequestMapping(value = "/api/v1/payments/vnpay/return", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<PaymentCallbackResultDto> handlePaymentReturn(@RequestParam Map<String, String> allParams) {
         log.info("Nhận callback phản hồi từ cổng thanh toán VNPAY: TxnRef={}", allParams.get("vnp_TxnRef"));
         PaymentCallbackResultDto result = vnPayService.processPaymentReturn(allParams);
         return ResponseEntity.ok(result);
+    }
+
+    @RequestMapping(value = "/api/v1/payments/vnpay/callback", method = {RequestMethod.GET, RequestMethod.POST})
+    public ResponseEntity<Map<String, String>> handlePaymentNotification(@RequestParam Map<String, String> params) {
+        PaymentCallbackResultDto result = vnPayService.processPaymentReturn(params);
+        return ResponseEntity.ok(Map.of("RspCode", result.getIpnCode(), "Message", result.getMessage()));
     }
 
     /**
@@ -109,7 +117,10 @@ public class PaymentController {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng với ID: " + id));
 
         if (!privileged && !order.getUserId().equals(userId)) {
-            throw new IllegalArgumentException("Bạn không có quyền xem hóa đơn của đơn hàng này.");
+            throw new AccessDeniedException("Bạn không có quyền xem hóa đơn của đơn hàng này.");
+        }
+        if (order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new IllegalStateException("Hóa đơn PDF được phát hành sau khi đơn hàng đã thanh toán.");
         }
 
         byte[] pdfContent = pdfInvoiceService.generateInvoicePdf(order);

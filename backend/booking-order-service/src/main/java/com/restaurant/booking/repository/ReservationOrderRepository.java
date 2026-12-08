@@ -3,7 +3,9 @@ package com.restaurant.booking.repository;
 import com.restaurant.booking.entity.OrderStatus;
 import com.restaurant.booking.entity.PaymentStatus;
 import com.restaurant.booking.entity.ReservationOrder;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -20,6 +22,11 @@ public interface ReservationOrderRepository extends JpaRepository<ReservationOrd
 
     Optional<ReservationOrder> findByOrderCode(String orderCode);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM ReservationOrder r WHERE r.id = :id")
+    Optional<ReservationOrder> findForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<ReservationOrder> findByVnpTxnRef(String vnpTxnRef);
 
     List<ReservationOrder> findByUserIdOrderByCreatedAtDesc(Long userId);
@@ -27,6 +34,17 @@ public interface ReservationOrderRepository extends JpaRepository<ReservationOrd
     List<ReservationOrder> findByTableIdAndStatusIn(Long tableId, List<OrderStatus> statuses);
 
     boolean existsByTableIdAndStatusInAndIdNot(Long tableId, List<OrderStatus> statuses, Long id);
+
+    boolean existsByTableIdAndCheckedInAtIsNotNullAndStatusInAndIdNot(Long tableId, List<OrderStatus> statuses, Long id);
+
+    boolean existsByTableIdAndStatusInAndReservationTimeAfter(Long tableId, List<OrderStatus> statuses, Instant cutoff);
+
+    @Query("""
+            SELECT DISTINCT r.tableId FROM ReservationOrder r
+            WHERE r.status NOT IN ('CANCELLED', 'COMPLETED')
+            AND r.reservationTime BETWEEN :startTime AND :endTime
+            """)
+    List<Long> findConflictingTableIds(@Param("startTime") Instant startTime, @Param("endTime") Instant endTime);
 
     /**
      * Kiểm tra chống trùng lịch đặt bàn trên cùng 1 bàn trong khoảng thời gian (+/- 2 giờ).
@@ -45,9 +63,12 @@ public interface ReservationOrderRepository extends JpaRepository<ReservationOrd
 
     List<ReservationOrder> findByPaymentStatusOrderByCreatedAtDesc(PaymentStatus paymentStatus);
 
-    @Query("SELECT r FROM ReservationOrder r WHERE r.createdAt BETWEEN :startTime AND :endTime AND r.paymentStatus = 'PAID'")
-    List<ReservationOrder> findPaidOrdersBetween(
-            @Param("startTime") Instant startTime,
-            @Param("endTime") Instant endTime
-    );
+    @Query("""
+            SELECT r FROM ReservationOrder r
+            WHERE (:start IS NULL OR COALESCE(r.paidAt,
+                CASE WHEN r.paymentStatus = 'PAID' THEN r.updatedAt ELSE NULL END, r.createdAt) >= :start)
+              AND (:end IS NULL OR COALESCE(r.paidAt,
+                CASE WHEN r.paymentStatus = 'PAID' THEN r.updatedAt ELSE NULL END, r.createdAt) < :end)
+            """)
+    List<ReservationOrder> findForRevenuePeriod(@Param("start") Instant start, @Param("end") Instant end);
 }

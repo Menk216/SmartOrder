@@ -18,7 +18,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -38,6 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false)
 class BookingCustomerControllerTest {
 
+    private static final UsernamePasswordAuthenticationToken CUSTOMER = new UsernamePasswordAuthenticationToken(
+            "customer1", 1L, AuthorityUtils.createAuthorityList("ROLE_CUSTOMER"));
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -53,7 +57,6 @@ class BookingCustomerControllerTest {
     @ParameterizedTest
     @ValueSource(longs = {-120, 3600})
     @DisplayName("API POST /api/v1/orders tạo đơn đặt bàn thành công")
-    @WithMockUser(username = "customer1", roles = "CUSTOMER")
     void testCreateOrder(long secondsFromNow) throws Exception {
         CreateOrderRequest request = CreateOrderRequest.builder()
                 .tableId(1L)
@@ -75,7 +78,7 @@ class BookingCustomerControllerTest {
 
         when(bookingOrderService.createOrder(anyLong(), any(CreateOrderRequest.class))).thenReturn(mockDto);
 
-        mockMvc.perform(post("/api/v1/orders")
+        mockMvc.perform(post("/api/v1/orders").principal(CUSTOMER)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -86,9 +89,8 @@ class BookingCustomerControllerTest {
 
     @Test
     @DisplayName("API trả về lỗi 400 khi thời gian đặt bàn sai định dạng")
-    @WithMockUser(username = "customer1", roles = "CUSTOMER")
     void testCreateOrderWithMalformedReservationTime() throws Exception {
-        mockMvc.perform(post("/api/v1/orders")
+        mockMvc.perform(post("/api/v1/orders").principal(CUSTOMER)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -100,7 +102,6 @@ class BookingCustomerControllerTest {
 
     @Test
     @DisplayName("API GET /api/v1/orders/my trả về danh sách lịch sử đơn")
-    @WithMockUser(username = "customer1", roles = "CUSTOMER")
     void testGetMyOrders() throws Exception {
         OrderDto mockDto = OrderDto.builder()
                 .id(1L)
@@ -110,14 +111,13 @@ class BookingCustomerControllerTest {
 
         when(bookingOrderService.getCustomerOrders(anyLong())).thenReturn(List.of(mockDto));
 
-        mockMvc.perform(get("/api/v1/orders/my"))
+        mockMvc.perform(get("/api/v1/orders/my").principal(CUSTOMER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].orderCode").value("BV2026101701"));
     }
 
     @Test
     @DisplayName("API trả về 503 Service Unavailable khi Catalog Service bị ngắt mạch")
-    @WithMockUser(username = "customer1", roles = "CUSTOMER")
     void testCreateOrderReturns503WhenCatalogUnavailable() throws Exception {
         CreateOrderRequest request = CreateOrderRequest.builder()
                 .tableId(1L)
@@ -134,7 +134,7 @@ class BookingCustomerControllerTest {
                         new RuntimeException("CircuitBreaker OPEN")
                 ));
 
-        mockMvc.perform(post("/api/v1/orders")
+        mockMvc.perform(post("/api/v1/orders").principal(CUSTOMER)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))

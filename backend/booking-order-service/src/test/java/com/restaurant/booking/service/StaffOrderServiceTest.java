@@ -72,14 +72,15 @@ class StaffOrderServiceTest {
     @DisplayName("Nhân viên cập nhật đơn sang PREPARING và cập nhật trạng thái bàn OCCUPIED")
     void testUpdateOrderStatusToPreparing() {
         mockOrder.setStatus(OrderStatus.CONFIRMED);
-        when(orderRepository.findById(10L)).thenReturn(Optional.of(mockOrder));
+        mockOrder.setCheckedInAt(Instant.now());
+        when(orderRepository.findForUpdate(10L)).thenReturn(Optional.of(mockOrder));
         when(orderRepository.save(any(ReservationOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderDto result = bookingOrderService.updateOrderStatus(10L, OrderStatus.PREPARING);
 
         assertNotNull(result);
         assertEquals(OrderStatus.PREPARING, result.getStatus());
-        verify(catalogTableClient).updateTableStatus(5L, "OCCUPIED");
+        verify(catalogTableClient, never()).updateTableStatus(anyLong(), eq("OCCUPIED"));
         verify(orderRepository).save(mockOrder);
     }
 
@@ -88,7 +89,7 @@ class StaffOrderServiceTest {
     void testUpdateOrderStatusToCompleted() {
         mockOrder.setStatus(OrderStatus.SERVED);
         mockOrder.setPaymentStatus(PaymentStatus.PAID);
-        when(orderRepository.findById(10L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(10L)).thenReturn(Optional.of(mockOrder));
         when(orderRepository.save(any(ReservationOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderDto result = bookingOrderService.updateOrderStatus(10L, OrderStatus.COMPLETED);
@@ -103,7 +104,7 @@ class StaffOrderServiceTest {
     void testUpdateOrderStatusToCompletedThrowsWhenUnpaid() {
         mockOrder.setStatus(OrderStatus.SERVED);
         mockOrder.setPaymentStatus(PaymentStatus.UNPAID);
-        when(orderRepository.findById(10L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(10L)).thenReturn(Optional.of(mockOrder));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> bookingOrderService.updateOrderStatus(10L, OrderStatus.COMPLETED));
@@ -116,7 +117,7 @@ class StaffOrderServiceTest {
     @DisplayName("Báo lỗi khi đơn đã kết thúc (COMPLETED) mà cố gắng thay đổi trạng thái")
     void testUpdateOrderStatusThrowsWhenAlreadyCompleted() {
         mockOrder.setStatus(OrderStatus.COMPLETED);
-        when(orderRepository.findById(10L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(10L)).thenReturn(Optional.of(mockOrder));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> bookingOrderService.updateOrderStatus(10L, OrderStatus.PENDING));
@@ -129,7 +130,7 @@ class StaffOrderServiceTest {
     @DisplayName("Nhân viên thu tiền mặt tại quầy cập nhật PAID, COMPLETED và giải phóng bàn")
     void testPayCashSuccess() {
         mockOrder.setStatus(OrderStatus.SERVED);
-        when(orderRepository.findById(10L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(10L)).thenReturn(Optional.of(mockOrder));
         when(orderRepository.save(any(ReservationOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderDto result = bookingOrderService.payCash(10L);
@@ -159,14 +160,14 @@ class StaffOrderServiceTest {
     @DisplayName("Nhân viên cập nhật đơn sang SERVED và duy trì trạng thái bàn OCCUPIED")
     void testUpdateOrderStatusToServed() {
         mockOrder.setStatus(OrderStatus.PREPARING);
-        when(orderRepository.findById(10L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(10L)).thenReturn(Optional.of(mockOrder));
         when(orderRepository.save(any(ReservationOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderDto result = bookingOrderService.updateOrderStatus(10L, OrderStatus.SERVED);
 
         assertNotNull(result);
         assertEquals(OrderStatus.SERVED, result.getStatus());
-        verify(catalogTableClient).updateTableStatus(5L, "OCCUPIED");
+        verify(catalogTableClient, never()).updateTableStatus(anyLong(), eq("OCCUPIED"));
     }
 
     @Test
@@ -174,7 +175,7 @@ class StaffOrderServiceTest {
     void testUpdateOrderStatusToCompletedWithOtherDiningOrders() {
         mockOrder.setStatus(OrderStatus.SERVED);
         mockOrder.setPaymentStatus(PaymentStatus.PAID);
-        when(orderRepository.findById(10L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(10L)).thenReturn(Optional.of(mockOrder));
         when(orderRepository.save(any(ReservationOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(orderRepository.existsByTableIdAndStatusInAndIdNot(eq(5L), anyList(), eq(10L))).thenReturn(true);
 

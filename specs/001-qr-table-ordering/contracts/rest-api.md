@@ -75,8 +75,9 @@ Xử lý đặt bàn trước, tạo order gọi món, gửi **Email xác nhận
 
 | Phương thức | Đường dẫn | Nhóm người dùng | Mô tả |
 |---|---|---|---|
+| `GET` | `/api/v1/orders/table-availability?reservationTime=…` | Công khai | Trả danh sách ID bàn không thể đặt vào thời điểm ISO 8601 đã chọn |
 | `POST` | `/api/v1/orders` | `Logged-in User` (`CUSTOMER`, `STAFF`, `ADMIN`) | Tạo đơn đặt bàn trước và/hoặc gửi order gọi món tại bàn; tự động gửi Email xác nhận mã đặt bàn |
-| `POST` | `/api/v1/orders/{id}/items` | `Logged-in User` (`CUSTOMER`, `STAFF`, `ADMIN`) | Gọi thêm món bổ sung vào đơn đặt bàn / bàn đang ngồi |
+| `POST` | `/api/v1/orders/{id}/items` | `Logged-in User` (`CUSTOMER`, `STAFF`, `ADMIN`) | Thêm danh sách `items` vào đơn đang phục vụ sau khi nhận bàn. Khách chỉ được bổ sung món vào đơn của mình. |
 | `GET` | `/api/v1/orders/my` | `Logged-in User` | Xem lịch sử đặt bàn và hóa đơn cá nhân của khách hàng đang đăng nhập |
 | `GET` | `/api/v1/orders/{id}` | `Logged-in User`, `Staff`, `Admin` | Xem chi tiết đơn đặt bàn / hóa đơn kèm danh sách `OrderItem` |
 | `GET` | `/api/v1/orders/{id}/invoice.pdf` | `Logged-in User`, `Staff`, `Admin` | Xuất và tải tệp hóa đơn PDF tiếng Việt có dấu |
@@ -112,12 +113,13 @@ Trường `reservationTime` nhận thời điểm ISO 8601 có múi giờ. Ví d
 |---|---|---|---|
 | `POST` | `/api/v1/payments/vnpay/create-url` | `Logged-in User`, `Staff`, `Admin` | Tạo URL thanh toán VNPAY Sandbox có chữ ký `HMAC-SHA512` cho đơn đặt bàn / hóa đơn |
 | `GET` | `/api/v1/payments/vnpay/return` | `Anonymous` / Callback | Xác thực chữ ký `vnp_SecureHash` khi VNPAY chuyển hướng về, cập nhật `payment_status = PAID`, `status = COMPLETED` và giải phóng bàn |
-| `POST` | `/api/v1/staff/orders/{id}/pay-cash` | `Staff`, `Admin` | Nhân viên xác nhận thu tiền mặt tại quầy, chuyển đơn sang `COMPLETED` và giải phóng bàn |
+| `POST` | `/api/v1/staff/orders/{id}/pay-cash` | `Staff`, `Admin` | Nhân viên xác nhận thu tiền mặt cho đơn đã phục vụ, chuyển đơn sang `COMPLETED` và giải phóng bàn |
 
 ### 3.3. API Điều phối Đơn món & Thống kê Doanh thu (`Admin / Staff`)
 
 | Phương thức | Đường dẫn | Nhóm người dùng | Mô tả |
 |---|---|---|---|
 | `GET` | `/api/v1/staff/orders` | `Staff`, `Admin` | Xem toàn bộ danh sách đơn đặt bàn và đơn gọi món (lọc theo `status`, ngày) |
+| `POST` | `/api/v1/staff/orders/{id}/check-in` | `Staff`, `Admin` | Ghi nhận khách đã đến cho đơn đã xác nhận và cập nhật bàn sang `OCCUPIED` |
 | `PATCH` | `/api/v1/staff/orders/{id}/status` | `Staff`, `Admin` | Cập nhật trạng thái đơn: `PENDING` -> `CONFIRMED` -> `PREPARING` (Đang nấu) -> `SERVED` (Đã phục vụ) -> `COMPLETED` / `CANCELLED` |
-| `GET` | `/api/v1/admin/statistics/revenue` | `Admin` | Thống kê tổng doanh thu, số lượng đơn hoàn thành, doanh thu theo ngày/tháng và Top món ăn bán chạy |
+| `GET` | `/api/v1/admin/statistics/revenue` | `Admin` | Thống kê doanh thu, đơn hoàn thành và món bán chạy. Bộ lọc `from`, `to` nhận ngày theo giờ Việt Nam và bao gồm cả hai ngày. |

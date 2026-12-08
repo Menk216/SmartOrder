@@ -36,8 +36,8 @@ $env:DB_PASSWORD=""
 $env:JWT_SECRET="DoAnJ2EE_SuperSecretKey_For_Jwt_Authentication_2026_ Minimum32Bytes"
 
 # 3. VNPAY Sandbox (Service 3 - Port 8083)
-$env:VNPAY_TMN_CODE="DEMOV210"
-$env:VNPAY_HASH_SECRET="RAOEXHYVSDDIIENYWSLDIIZTANXUXZFJ"
+$env:VNPAY_TMN_CODE="<mã merchant sandbox>"
+$env:VNPAY_HASH_SECRET="<khóa merchant sandbox>"
 $env:VNPAY_PAY_URL="https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
 $env:VNPAY_RETURN_URL="http://localhost:5173/payment/vnpay-return"
 
@@ -146,14 +146,11 @@ WHERE id = @outbox_id AND status = 'DEAD';
 
 ---
 
-## 5. Tài Khoản Mẫu Khởi Tạo Sẵn (Seeded Accounts)
+## 5. Tạo tài khoản quản trị và tài khoản demo
 
-| Nhóm người dùng | Vai trò | Username | Password | Mô tả quyền hạn |
-|---|---|---|---|---|
-| **Anonymous** | Không cần đăng nhập | - | - | Xem thực đơn, tra cứu bàn trống, quét mã QR tại bàn xem món |
-| **Logged-in User** | `CUSTOMER` | `customer` | `Customer@123` | Đặt bàn trước, chọn món gửi order, xem lịch sử cá nhân, thanh toán VNPAY, tải PDF |
-| **Staff** | `STAFF` | `staff` | `Staff@123` | Quản lý sơ đồ bàn, xác nhận đơn đặt bàn, cập nhật trạng thái món (`Đang nấu` -> `Đã phục vụ`) |
-| **Admin** | `ADMIN` | `admin` | `Admin@123` | Toàn quyền CRUD thực đơn (tải ảnh), CRUD bàn & mã QR, quản lý tài khoản, thống kê doanh thu |
+Đặt `APP_BOOTSTRAP_ADMIN_USERNAME`, `APP_BOOTSTRAP_ADMIN_EMAIL` và `APP_BOOTSTRAP_ADMIN_PASSWORD` trong `.env`. Dùng tên đăng nhập mới và mật khẩu riêng tối thiểu 12 ký tự. Tài khoản đã tồn tại được giữ nguyên. Những tài khoản mẫu còn dùng mật khẩu từng công khai sẽ bị khóa khi Auth khởi động.
+
+Tạo tài khoản khách trên trang đăng ký. Nếu cần chạy demo nhân viên, quản trị viên cấp vai trò `STAFF` cho một tài khoản đã đăng ký trong trang Quản trị người dùng.
 
 ---
 

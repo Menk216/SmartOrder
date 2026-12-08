@@ -5,52 +5,65 @@ import com.restaurant.auth.entity.UserRole;
 import com.restaurant.auth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Nạp sẵn 3 tài khoản mặc định (admin, staff, customer) khi khởi động hệ thống.
- */
+import java.util.List;
+import java.util.UUID;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class DataInitializer implements CommandLineRunner {
 
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final UserRepository users;
+    private final PasswordEncoder passwords;
+
+    @Value("${APP_BOOTSTRAP_ADMIN_USERNAME:}")
+    private String bootstrapUsername;
+
+    @Value("${APP_BOOTSTRAP_ADMIN_EMAIL:}")
+    private String bootstrapEmail;
+
+    @Value("${APP_BOOTSTRAP_ADMIN_PASSWORD:}")
+    private String bootstrapPassword;
 
     @Override
+    @Transactional
     public void run(String... args) {
-        // Tài khoản theo gợi ý trực quan trên giao diện đăng nhập (123456)
-        initOrUpdateUser("admin", "123456", "admin@bepviet.vn", "Quản Trị Viên Bếp Việt", "0901000001", UserRole.ADMIN);
-        initOrUpdateUser("staff01", "123456", "staff01@bepviet.vn", "Nhân Viên Phục Vụ 01", "0901000002", UserRole.STAFF);
-        initOrUpdateUser("staff", "123456", "staff@bepviet.vn", "Nhân Viên Phục Vụ", "0901000003", UserRole.STAFF);
-        initOrUpdateUser("khachhang", "123456", "khachhang@gmail.com", "Nguyễn Văn An", "0901000004", UserRole.CUSTOMER);
-        initOrUpdateUser("customer", "123456", "customer@gmail.com", "Khách Hàng Thân Thiết", "0901000005", UserRole.CUSTOMER);
-    }
-
-    private void initOrUpdateUser(String username, String password, String email, String fullName, String phone, UserRole role) {
-        User user = userRepository.findByUsername(username).orElse(null);
-        if (user == null) {
-            user = User.builder()
-                    .username(username)
-                    .password(passwordEncoder.encode(password))
-                    .email(email)
-                    .fullName(fullName)
-                    .phone(phone)
-                    .role(role)
-                    .active(true)
-                    .build();
-            userRepository.save(user);
-            log.info("Khởi tạo tài khoản mặc định: {} với vai trò: {}", username, role);
-        } else {
-            user.setPassword(passwordEncoder.encode(password));
-            user.setRole(role);
-            user.setActive(true);
-            userRepository.save(user);
-            log.info("Cập nhật mật khẩu cho tài khoản: {}", username);
+        provisionAdministrator();
+        // Thu hồi mật khẩu mẫu từng được công khai, kể cả trên cơ sở dữ liệu đã triển khai.
+        for (String username : List.of("admin", "staff", "staff01", "customer", "khachhang")) {
+            users.findByUsername(username)
+                    .filter(user -> "LOCAL".equals(user.getAuthProvider()))
+                    .filter(user -> passwords.matches("123456", user.getPassword()))
+                    .ifPresent(user -> {
+                        user.setPassword(passwords.encode(UUID.randomUUID().toString()));
+                        user.setActive(false);
+                        log.info("Đã khóa tài khoản dùng mật khẩu mẫu cũ: {}", username);
+                    });
         }
     }
-}
 
+    private void provisionAdministrator() {
+        if (bootstrapUsername.isBlank() && bootstrapEmail.isBlank() && bootstrapPassword.isBlank()) {
+            return;
+        }
+        if (bootstrapUsername.length() < 3 || bootstrapEmail.isBlank() || bootstrapPassword.length() < 12) {
+            throw new IllegalStateException("Cần cấu hình đủ tên đăng nhập, email và mật khẩu quản trị tối thiểu 12 ký tự.");
+        }
+        if (users.findByUsername(bootstrapUsername).isPresent()) {
+            return;
+        }
+        users.save(User.builder()
+                .username(bootstrapUsername)
+                .email(bootstrapEmail)
+                .password(passwords.encode(bootstrapPassword))
+                .fullName("Quản trị hệ thống")
+                .role(UserRole.ADMIN)
+                .build());
+    }
+}

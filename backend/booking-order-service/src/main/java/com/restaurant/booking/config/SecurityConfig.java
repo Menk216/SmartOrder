@@ -42,6 +42,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Trình duyệt gửi JWT ở khung STOMP CONNECT sau khi nâng cấp WebSocket.
                         .requestMatchers(HttpMethod.GET, RealtimeWebSocketConfig.ENDPOINT).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/orders/table-availability").permitAll()
                         // Cho phép VNPAY callback không cần token
                         .requestMatchers("/api/v1/payments/vnpay/return", "/api/v1/payments/vnpay/callback").permitAll()
                         .requestMatchers("/h2-console/**", "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()

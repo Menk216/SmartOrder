@@ -16,6 +16,8 @@ import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.util.Locale;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
@@ -117,6 +119,21 @@ public class CatalogTableClient {
                             "Dịch vụ quản lý bàn ăn (Catalog Service) hiện không khả dụng hoặc đang tạm ngắt mạch. Vui lòng thử lại sau ít phút.",
                             cause
                     );
+                }
+        );
+    }
+
+    public List<Long> getOccupiedTableIds() {
+        return circuitBreakerFactory.create(CATALOG_CIRCUIT_BREAKER).run(
+                () -> {
+                    TableInfo[] tables = catalogRestClient.get()
+                            .uri("/api/v1/tables?status=OCCUPIED")
+                            .retrieve()
+                            .body(TableInfo[].class);
+                    return tables == null ? List.of() : Arrays.stream(tables).map(TableInfo::getId).toList();
+                },
+                failure -> {
+                    throw new CatalogServiceUnavailableException("Không thể tra cứu trạng thái bàn hiện tại.", failure);
                 }
         );
     }

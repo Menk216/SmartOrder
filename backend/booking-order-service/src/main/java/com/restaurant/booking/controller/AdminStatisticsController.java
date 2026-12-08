@@ -8,6 +8,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.time.LocalDate;
 
 /**
  * Controller phục vụ các API thống kê báo cáo doanh thu dành riêng cho Quản trị viên (ADMIN).
@@ -24,8 +27,9 @@ public class AdminStatisticsController {
      */
     @GetMapping("/revenue")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<RevenueStatisticsResponse> getRevenueStatistics() {
-        RevenueStatisticsResponse response = statisticsService.getRevenueStatistics();
+    public ResponseEntity<RevenueStatisticsResponse> getRevenueStatistics(@RequestParam(required = false) LocalDate from,
+                                                                           @RequestParam(required = false) LocalDate to) {
+        RevenueStatisticsResponse response = statisticsService.getRevenueStatistics(from, to);
         return ResponseEntity.ok(response);
     }
 }

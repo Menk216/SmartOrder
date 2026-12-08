@@ -75,6 +75,7 @@ Các địa chỉ dùng chung cho hai cách chạy là [giao diện trên cổng
 | Tích hợp | Biến môi trường |
 | --- | --- |
 | MySQL hoặc TiDB ngoài Compose | `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*` cho các cấu hình JDBC riêng |
+| Tạo quản trị viên | `APP_BOOTSTRAP_ADMIN_USERNAME`, `APP_BOOTSTRAP_ADMIN_EMAIL`, `APP_BOOTSTRAP_ADMIN_PASSWORD` |
 | Đăng nhập Google | `GOOGLE_CLIENT_ID` ở Auth và `VITE_GOOGLE_CLIENT_ID` khi dựng frontend |
 | VNPAY Sandbox | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_RETURN_URL` |
 | Cloudinary | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
@@ -86,18 +87,13 @@ Xem chú thích của từng biến trong [tệp cấu hình mẫu](.env.example
 
 ## Kịch bản demo
 
-Các tài khoản dưới đây do ứng dụng khởi tạo cho môi trường trình diễn cục bộ.
+Đặt `APP_BOOTSTRAP_ADMIN_USERNAME`, `APP_BOOTSTRAP_ADMIN_EMAIL` và `APP_BOOTSTRAP_ADMIN_PASSWORD` trong `.env` để tạo quản trị viên đầu tiên. Chọn tên mới và mật khẩu riêng tối thiểu 12 ký tự. Đăng ký tài khoản khách hàng và tài khoản nhân viên qua giao diện. Dùng trang **Quản trị người dùng** để cấp vai trò `STAFF` cho tài khoản nhân viên.
 
-| Vai trò | Tên đăng nhập | Mật khẩu demo |
-| --- | --- | --- |
-| Khách hàng | `khachhang` | `123456` |
-| Nhân viên | `staff01` | `123456` |
-| Quản trị viên | `admin` | `123456` |
-
-1. **Khách tại bàn.** Mở `/table/T01` để thấy thực đơn gắn với bàn T01. Chọn món, thêm ghi chú khẩu vị và đăng nhập để gửi đơn.
-2. **Khách đặt bàn trước.** Mở `/booking`, chọn bàn trống, thời gian, số khách và món. Với VNPAY Sandbox đã cấu hình, hoàn tất thanh toán thử, sau đó vào `/my-orders` để kiểm tra kết quả và mở hóa đơn PDF.
-3. **Nhân viên.** Mở `/staff/orders` trong một phiên đăng nhập riêng để quan sát đơn mới. Xác nhận đơn, chuyển sang đang nấu rồi đã phục vụ. Nếu đơn chọn tiền mặt, xác nhận thu tiền trên màn hình bếp.
-4. **Quản trị viên.** Mở `/admin/tables` để xem và tải mã QR của bàn. Vào `/admin/stats` để xem doanh thu theo ngày hoặc tháng và các món bán chạy.
+1. **Khách đặt bàn.** Tra bàn theo ngày giờ tại `/tables`, chọn một bàn còn chỗ và đăng nhập để đặt. Có thể chọn món trước.
+2. **Nhân viên nhận bàn.** Tìm mã đơn tại `/staff/orders`, xác nhận đơn, rồi chọn **Xác nhận nhận bàn** khi khách đến.
+3. **Khách gọi thêm món.** Quét QR của bàn vừa nhận, thêm món và gửi. Hệ thống lưu món vào cùng đơn đang phục vụ.
+4. **Bếp và thu ngân.** Chuyển đơn sang **Bắt đầu nấu** và **Đã phục vụ xong**. Khách có thể thanh toán qua VNPAY Sandbox đã cấu hình, hoặc nhân viên thu tiền mặt. Sau đó khách mở hóa đơn tại `/my-orders`.
+5. **Quản trị viên.** Chọn khoảng ngày tại `/admin/stats` để xem doanh thu theo thời điểm thanh toán và các món bán chạy.
 
 Bộ dữ liệu đi kèm báo cáo gồm **22 món, 10 bàn, 5 tài khoản và 25 đơn mẫu**. Để có lịch sử đơn phục vụ demo thống kê, dùng [hướng dẫn nạp dữ liệu trình diễn](docs/report-demo-data.md) cho MySQL hoặc TiDB. [Tệp dữ liệu SQL](data.sql) lưu bộ dữ liệu minh họa của đồ án.
 
@@ -149,7 +145,7 @@ sequenceDiagram
 
 | Lệnh | Phạm vi |
 | --- | --- |
-| `npm run verify` | Chạy kiểm thử Maven cho backend, kiểm tra kiểu TypeScript và dựng frontend bằng Vite |
+| `npm run verify` | Chạy kiểm thử Maven cho backend, kiểm tra kiểu TypeScript chạy Vitest và dựng frontend bằng Vite |
 | `npm run verify:backend` | Chạy riêng kiểm thử backend |
 | `npm --prefix frontend test` | Chạy riêng bộ kiểm thử frontend bằng Vitest |
 

@@ -1,6 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LayoutGrid, Info, ShieldCheck } from 'lucide-react';
+import { getUnavailableTableIds } from '../../api/reservationAvailability';
+import { getRestaurantDate, toReservationInstant } from '../../utils/reservationTime';
 import { catalogApi } from '../../api/client';
 import { TABLES_TOPICS, useRealtimeData } from '../../api/useRealtimeData';
 import { DiningTable } from '../../types';
@@ -13,24 +15,32 @@ export const TableLookupPage: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [minCapacity, setMinCapacity] = useState<number>(0);
 
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const hasSchedule = Boolean(date && time);
+
   const isStaffOrAdmin = user?.role === 'STAFF' || user?.role === 'ADMIN';
 
   const loadTables = useCallback(async (signal: AbortSignal) => {
-    const response = await catalogApi.get<DiningTable[]>('/tables', {
-      signal,
-      timeout: 8_000,
-      params: {
-        status: selectedStatus === 'ALL' ? undefined : selectedStatus,
-        area: selectedArea === 'ALL' ? undefined : selectedArea,
-        minCapacity: minCapacity || undefined,
-      },
-    });
+    const reservationTime = date && time ? toReservationInstant(date, time) : null;
+    const [response, unavailable] = await Promise.all([
+      catalogApi.get<DiningTable[]>('/tables', {
+        signal,
+        timeout: 8_000,
+        params: {
+          status: reservationTime || selectedStatus === 'ALL' ? undefined : selectedStatus,
+          area: selectedArea === 'ALL' ? undefined : selectedArea,
+          minCapacity: minCapacity || undefined,
+        },
+      }),
+      reservationTime ? getUnavailableTableIds(reservationTime, signal) : null,
+    ]);
     if (!Array.isArray(response.data)) throw new Error('Sơ đồ bàn ăn không hợp lệ.');
-    return response.data;
-  }, [selectedArea, selectedStatus, minCapacity]);
+    return unavailable ? response.data.filter((table) => !unavailable.has(table.id)) : response.data;
+  }, [date, time, selectedArea, selectedStatus, minCapacity]);
   const { data: tables = [], loading, error, reload } = useRealtimeData(loadTables, TABLES_TOPICS);
 
-  const areas = ['ALL', 'Tầng 1', 'Tầng 2', 'Phòng VIP'];
+  const areas = ['ALL', 'Tầng 1', 'Tầng 2', 'Phòng VIP', 'Sân vườn'];
 
   return (
     <div className="min-h-screen bg-[#faf7f2] py-10 px-4 sm:px-6 lg:px-8">
@@ -119,6 +129,8 @@ export const TableLookupPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <select
               value={selectedStatus}
+              disabled={hasSchedule}
+              aria-label="Trạng thái hiện tại"
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="bg-white border border-[#d7bda0] text-[#462c1a] text-xs font-semibold rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[#b84a28]"
             >
@@ -142,6 +154,24 @@ export const TableLookupPage: React.FC = () => {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid gap-1 text-sm font-semibold">
+            Ngày dùng bữa
+            <input type="date" value={date} min={getRestaurantDate(new Date())}
+              onChange={(event) => setDate(event.target.value)} className="rounded-lg border border-[#d7bda0] bg-white px-3 py-2" />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Giờ dùng bữa (Việt Nam)
+            <input type="time" value={time} onChange={(event) => setTime(event.target.value)}
+              className="rounded-lg border border-[#d7bda0] bg-white px-3 py-2" />
+          </label>
+          {(date || time) && (
+            <button type="button" onClick={() => { setDate(''); setTime(''); }}
+              className="rounded-lg px-3 py-2 text-sm font-semibold underline">Xóa giờ tra cứu</button>
+          )}
+          {hasSchedule && <p className="py-2 text-sm">Chỉ hiện bàn có thể đặt vào giờ đã chọn.</p>}
+        </div>
+
         {/* Tables Grid */}
         {loading ? (
           <div className="text-center py-20 text-sm font-semibold text-[#8c6d60]">
@@ -149,7 +179,7 @@ export const TableLookupPage: React.FC = () => {
           </div>
         ) : error ? (
           <div className="py-12 text-center text-sm text-[#6d492f]" role="alert">
-            Không thể tải sơ đồ bàn ăn.
+            Không thể tải sơ đồ bàn ăn. Hãy kiểm tra ngày và giờ dùng bữa.
             <button type="button" onClick={reload} className="ml-2 font-semibold underline">Thử lại</button>
           </div>
         ) : tables.length === 0 ? (
@@ -165,7 +195,7 @@ export const TableLookupPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {tables.map((table) => (
-              <TableCard key={table.id} table={table} />
+              <TableCard key={table.id} table={table} reservationSlot={hasSchedule ? { date, time } : undefined} />
             ))}
           </div>
         )}

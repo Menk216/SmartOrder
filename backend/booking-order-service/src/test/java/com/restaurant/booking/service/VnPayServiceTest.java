@@ -10,6 +10,7 @@ import com.restaurant.booking.entity.PaymentMethod;
 import com.restaurant.booking.entity.PaymentStatus;
 import com.restaurant.booking.entity.ReservationOrder;
 import com.restaurant.booking.repository.ReservationOrderRepository;
+import com.restaurant.booking.repository.TableReservationLockRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class VnPayServiceTest {
 
     @Mock
     private ReservationOrderRepository orderRepository;
+
+    @Mock
+    private TableReservationLockRepository lockRepository;
 
     @Mock
     private CatalogTableClient catalogTableClient;
@@ -67,7 +71,7 @@ class VnPayServiceTest {
                 .reservationTime(Instant.now())
                 .partySize(4)
                 .totalAmount(new BigDecimal("250000.00"))
-                .status(OrderStatus.PENDING)
+                .status(OrderStatus.SERVED)
                 .paymentMethod(PaymentMethod.VNPAY)
                 .paymentStatus(PaymentStatus.UNPAID)
                 .items(new ArrayList<>())
@@ -77,7 +81,7 @@ class VnPayServiceTest {
     @Test
     @DisplayName("Tạo URL thanh toán VNPAY thành công và chứa đầy đủ tham số cùng chữ ký")
     void testCreatePaymentUrlSuccess() {
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(1L)).thenReturn(Optional.of(mockOrder));
         when(orderRepository.save(any(ReservationOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         VnPayCreatePaymentResponse response = vnPayService.createPaymentUrl(1L, "127.0.0.1");
@@ -95,10 +99,21 @@ class VnPayServiceTest {
     }
 
     @Test
+    void rejectsPaymentBeforeService() {
+        mockOrder.setStatus(OrderStatus.PREPARING);
+        when(orderRepository.findForUpdate(1L)).thenReturn(Optional.of(mockOrder));
+
+        assertThatThrownBy(() -> vnPayService.createPaymentUrl(1L, "127.0.0.1"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("đã được phục vụ");
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("Tạo URL thanh toán ném ngoại lệ khi đơn hàng có tổng tiền bằng 0")
     void testCreatePaymentUrlWithZeroAmount() {
         mockOrder.setTotalAmount(BigDecimal.ZERO);
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(mockOrder));
+        when(orderRepository.findForUpdate(1L)).thenReturn(Optional.of(mockOrder));
 
         assertThatThrownBy(() -> vnPayService.createPaymentUrl(1L, "127.0.0.1"))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -114,6 +129,7 @@ class VnPayServiceTest {
         // Theo quy định kỹ thuật của cổng VNPAY v2.1.0, vnp_OrderInfo chỉ chấp nhận chuỗi ASCII không dấu
         params.put("vnp_OrderInfo", "Thanh toan don dat ban BV2026101401");
         params.put("vnp_ResponseCode", "00");
+        params.put("vnp_TransactionStatus", "00");
         params.put("vnp_TmnCode", "DEMOV210");
         params.put("vnp_TxnRef", "BV2026101401_12345");
 
@@ -157,7 +173,10 @@ class VnPayServiceTest {
         Map<String, String> params = new HashMap<>();
         params.put("vnp_Amount", "25000000");
         params.put("vnp_ResponseCode", "00");
+        params.put("vnp_TransactionStatus", "00");
+        params.put("vnp_TmnCode", "DEMOV210");
         params.put("vnp_TransactionNo", "14859234");
+        params.put("vnp_PayDate", "20261202003000");
         params.put("vnp_TxnRef", txnRef);
 
         // Tính chữ ký hợp lệ
@@ -183,6 +202,8 @@ class VnPayServiceTest {
         assertThat(result.getOrderCode()).isEqualTo("BV2026101401");
         assertThat(mockOrder.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(mockOrder.getStatus()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(mockOrder.getVnpTransactionNo()).isEqualTo("14859234");
+        assertThat(mockOrder.getPaidAt()).isEqualTo(Instant.parse("2026-12-01T17:30:00Z"));
 
         // Đảm bảo cập nhật giải phóng bàn AVAILABLE
         verify(catalogTableClient).updateTableStatus(2L, "AVAILABLE");
@@ -197,7 +218,10 @@ class VnPayServiceTest {
         Map<String, String> params = new HashMap<>();
         params.put("vnp_Amount", "100"); // 1 VND thay vì 250.000 VND
         params.put("vnp_ResponseCode", "00");
+        params.put("vnp_TransactionStatus", "00");
+        params.put("vnp_TmnCode", "DEMOV210");
         params.put("vnp_TransactionNo", "14859234");
+        params.put("vnp_PayDate", "20261202003000");
         params.put("vnp_TxnRef", txnRef);
 
         List<String> keys = new ArrayList<>(params.keySet());
@@ -233,6 +257,8 @@ class VnPayServiceTest {
         Map<String, String> params = new HashMap<>();
         params.put("vnp_Amount", "30000000"); // 300.000 VND thay vì 250.000 VND
         params.put("vnp_ResponseCode", "00");
+        params.put("vnp_TransactionStatus", "00");
+        params.put("vnp_TmnCode", "DEMOV210");
         params.put("vnp_TransactionNo", "14859235");
         params.put("vnp_TxnRef", txnRef);
 
@@ -269,6 +295,8 @@ class VnPayServiceTest {
         Map<String, String> params = new HashMap<>();
         params.put("vnp_Amount", "invalid_numeric");
         params.put("vnp_ResponseCode", "00");
+        params.put("vnp_TransactionStatus", "00");
+        params.put("vnp_TmnCode", "DEMOV210");
         params.put("vnp_TxnRef", txnRef);
 
         List<String> keys = new ArrayList<>(params.keySet());
@@ -305,6 +333,8 @@ class VnPayServiceTest {
         Map<String, String> params = new HashMap<>();
         params.put("vnp_Amount", "100"); // 1 VND thay vì 250.000 VND
         params.put("vnp_ResponseCode", "00");
+        params.put("vnp_TransactionStatus", "00");
+        params.put("vnp_TmnCode", "DEMOV210");
         params.put("vnp_TxnRef", txnRef);
 
         List<String> keys = new ArrayList<>(params.keySet());

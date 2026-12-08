@@ -104,12 +104,14 @@ export interface ReservationOrder {
   tableId: number;
   tableNumber: string;
   reservationTime: string;
+  checkedInAt?: string;
   partySize: number;
   totalAmount: number;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   vnpTxnRef?: string;
+  paidAt?: string;
   emailSent: boolean;
   note?: string;
   tableStatusUpdated?: boolean;

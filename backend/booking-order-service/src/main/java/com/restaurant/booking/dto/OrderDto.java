@@ -27,12 +27,15 @@ public class OrderDto {
     private Long tableId;
     private String tableNumber;
     private Instant reservationTime;
+    private Instant checkedInAt;
     private int partySize;
     private BigDecimal totalAmount;
     private OrderStatus status;
     private PaymentMethod paymentMethod;
     private PaymentStatus paymentStatus;
     private String vnpTxnRef;
+    private String vnpTransactionNo;
+    private Instant paidAt;
     private boolean emailSent;
     private String note;
     @Builder.Default

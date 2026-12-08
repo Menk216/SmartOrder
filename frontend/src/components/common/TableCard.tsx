@@ -8,9 +8,10 @@ import { catalogApi } from '../../api/client';
 
 interface TableCardProps {
   table: DiningTable;
+  reservationSlot?: { date: string; time: string };
 }
 
-export const TableCard: React.FC<TableCardProps> = ({ table }) => {
+export const TableCard: React.FC<TableCardProps> = ({ table, reservationSlot }) => {
   const [showQrModal, setShowQrModal] = useState(false);
   const { user } = useAuthStore();
   const { setTable } = useCartStore();
@@ -48,7 +49,8 @@ export const TableCard: React.FC<TableCardProps> = ({ table }) => {
 
   const statusBadge = getStatusBadge(table.status);
   const StatusIcon = statusBadge.icon;
-  const isAvailable = table.status === 'AVAILABLE';
+  const isAvailable = Boolean(reservationSlot) || table.status === 'AVAILABLE';
+  const bookingParams = new URLSearchParams({ tableId: String(table.id), ...reservationSlot });
 
   const catalogBaseUrl = catalogApi.defaults.baseURL || '/api/v1';
   const qrImageUrl = `${catalogBaseUrl}/tables/${table.id}/qr-image?width=350&height=350`;
@@ -70,7 +72,7 @@ export const TableCard: React.FC<TableCardProps> = ({ table }) => {
               className={`flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border ${statusBadge.classes}`}
             >
               <StatusIcon className="w-3 h-3" />
-              {statusBadge.label}
+              {reservationSlot ? "Trống theo lịch" : statusBadge.label}
             </span>
           </div>
 
@@ -101,7 +103,7 @@ export const TableCard: React.FC<TableCardProps> = ({ table }) => {
 
           {isAvailable ? (
             <Link
-              to={`/booking?tableId=${table.id}`}
+              to={`/booking?${bookingParams}`}
               onClick={() => setTable(table.id, table.tableNumber)}
               className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-3 rounded-lg bg-[#6d492f] hover:bg-[#533722] text-[#faf7f2] transition-colors shadow-sm"
             >

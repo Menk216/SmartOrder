@@ -87,6 +87,22 @@ export const StaffOrderKitchenPage: React.FC = () => {
     }
   };
 
+  const handleCheckIn = async (orderId: number) => {
+    setActionLoadingId(orderId);
+    setSuccessMessage(null);
+    try {
+      await bookingApi.post('/staff/orders/' + orderId + '/check-in');
+      setSuccessMessage('Đã nhận bàn. Khách có thể gọi thêm món từ mã QR của bàn này.');
+      await refresh();
+    } catch (err) {
+      alert(isAxiosError<{ message?: string }>(err)
+        ? err.response?.data?.message || 'Không thể xác nhận nhận bàn.'
+        : 'Không thể xác nhận nhận bàn.');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
   // Xác nhận thu tiền mặt tại quầy
   const handlePayCash = async (orderId: number) => {
     if (!window.confirm('Xác nhận thu tiền mặt tại quầy và hoàn tất đơn này?')) {
@@ -444,18 +460,20 @@ export const StaffOrderKitchenPage: React.FC = () => {
                   <div className="p-4 bg-[#faf7f2] border-t border-[#f0e6dc] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       {/* Nút Xem / In Hóa Đơn PDF */}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedInvoiceOrder(order)}
-                        className="px-3 py-1.5 text-xs text-[#6d492f] hover:bg-[#6d492f]/10 rounded-lg border border-[#e8dbce] transition font-semibold flex items-center gap-1.5"
-                        title="Xem và in hóa đơn PDF"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Hóa đơn PDF</span>
-                      </button>
+                      {order.paymentStatus === 'PAID' && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedInvoiceOrder(order)}
+                          className="px-3 py-1.5 text-xs text-[#6d492f] hover:bg-[#6d492f]/10 rounded-lg border border-[#e8dbce] transition font-semibold flex items-center gap-1.5"
+                          title="Xem và in hóa đơn PDF"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Hóa đơn PDF</span>
+                        </button>
+                      )}
 
                       {/* Nút Tạo Link VNPAY cho khách quét */}
-                      {order.paymentStatus !== 'PAID' && order.status !== 'CANCELLED' && (
+                      {order.status === 'SERVED' && order.paymentStatus !== 'PAID' && order.totalAmount > 0 && (
                         <button
                           type="button"
                           disabled={vnpayLoadingId === order.id}
@@ -499,8 +517,14 @@ export const StaffOrderKitchenPage: React.FC = () => {
                         </button>
                       )}
 
-                      {/* 2. Từ CONFIRMED -> PREPARING (Bếp bắt đầu nấu) */}
-                      {order.status === 'CONFIRMED' && (
+                      {order.status === 'CONFIRMED' && !order.checkedInAt && (
+                        <button type="button" disabled={isBusy} onClick={() => handleCheckIn(order.id)}
+                          className="rounded-xl bg-[#6d492f] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#533722]">
+                          {isBusy ? 'Đang cập nhật...' : 'Xác nhận nhận bàn'}
+                        </button>
+                      )}
+
+                      {order.status === 'CONFIRMED' && order.checkedInAt && (
                         <button
                           type="button"
                           disabled={isBusy}

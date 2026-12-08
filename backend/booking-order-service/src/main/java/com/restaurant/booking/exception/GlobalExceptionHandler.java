@@ -8,6 +8,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -43,6 +44,11 @@ public class GlobalExceptionHandler {
                 "error", "Bad Request",
                 "message", "Dữ liệu gửi lên không đúng định dạng."
         ));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidParameter() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Tham số yêu cầu không đúng định dạng."));
     }
 
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})

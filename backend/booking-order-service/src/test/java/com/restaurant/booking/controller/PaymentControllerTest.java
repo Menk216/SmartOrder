@@ -18,7 +18,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -35,6 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(PaymentController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class PaymentControllerTest {
+
+    private static final UsernamePasswordAuthenticationToken CUSTOMER = new UsernamePasswordAuthenticationToken(
+            "customer1", 1L, AuthorityUtils.createAuthorityList("ROLE_CUSTOMER"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -75,7 +79,6 @@ class PaymentControllerTest {
 
     @Test
     @DisplayName("API tạo URL thanh toán VNPAY trả về mã 200 và paymentUrl hợp lệ")
-    @WithMockUser(username = "customer1", roles = "CUSTOMER")
     void testCreatePaymentUrlSuccess() throws Exception {
         when(orderRepository.findById(1L)).thenReturn(Optional.of(mockOrder));
         when(vnPayService.createPaymentUrl(eq(1L), any())).thenReturn(
@@ -93,7 +96,7 @@ class PaymentControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/api/v1/payments/vnpay/create-url")
+        mockMvc.perform(post("/api/v1/payments/vnpay/create-url").principal(CUSTOMER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
@@ -124,13 +127,13 @@ class PaymentControllerTest {
 
     @Test
     @DisplayName("API xuất hóa đơn PDF trả về application/pdf và nội dung nhị phân")
-    @WithMockUser(username = "customer1", roles = "CUSTOMER")
     void testGetInvoicePdfSuccess() throws Exception {
+        mockOrder.setPaymentStatus(PaymentStatus.PAID);
         byte[] dummyPdf = "%PDF-1.4 dummy content".getBytes();
         when(orderRepository.findById(1L)).thenReturn(Optional.of(mockOrder));
         when(pdfInvoiceService.generateInvoicePdf(mockOrder)).thenReturn(dummyPdf);
 
-        mockMvc.perform(get("/api/v1/orders/1/invoice.pdf"))
+        mockMvc.perform(get("/api/v1/orders/1/invoice.pdf").principal(CUSTOMER))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/pdf"))
                 .andExpect(header().string("Content-Disposition", "form-data; name=\"inline\"; filename=\"invoice-BV2026101401.pdf\""))

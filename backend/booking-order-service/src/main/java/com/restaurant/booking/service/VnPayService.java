@@ -8,6 +8,8 @@ import com.restaurant.booking.entity.PaymentStatus;
 import com.restaurant.booking.entity.ReservationOrder;
 import com.restaurant.booking.realtime.OrdersPublisher.OrdersChanged;
 import com.restaurant.booking.repository.ReservationOrderRepository;
+import com.restaurant.booking.repository.TableReservationLockRepository;
+import com.restaurant.booking.entity.PaymentMethod;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,8 +23,11 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 /**
@@ -34,13 +39,14 @@ import java.util.*;
 public class VnPayService {
 
     private final ReservationOrderRepository orderRepository;
+    private final TableReservationLockRepository lockRepository;
     private final CatalogTableClient catalogTableClient;
     private final ApplicationEventPublisher events;
 
-    @Value("${vnpay.tmn-code:DEMOV210}")
+    @Value("${vnpay.tmn-code:}")
     private String tmnCode;
 
-    @Value("${vnpay.hash-secret:RAOEXHYVSDDIIENYWSLDIIZTANXUXZFJ}")
+    @Value("${vnpay.hash-secret:}")
     private String hashSecret;
 
     @Value("${vnpay.pay-url:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}")
@@ -57,7 +63,7 @@ public class VnPayService {
      */
     @Transactional
     public VnPayCreatePaymentResponse createPaymentUrl(Long orderId, String clientIp) {
-        ReservationOrder order = orderRepository.findById(orderId)
+        ReservationOrder order = orderRepository.findForUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng với ID: " + orderId));
 
         if (order.getTotalAmount() == null || order.getTotalAmount().compareTo(BigDecimal.ZERO) <= 0) {
@@ -68,17 +74,26 @@ public class VnPayService {
             throw new IllegalArgumentException("Đơn hàng này đã được thanh toán thành công trước đó.");
         }
 
-        // Tạo mã giao dịch tham chiếu duy nhất (TxnRef)
-        String txnRef = order.getOrderCode() + "_" + System.currentTimeMillis();
-        order.setVnpTxnRef(txnRef);
-        orderRepository.save(order);
+        if (order.getStatus() != OrderStatus.SERVED) {
+            throw new IllegalStateException("Chỉ có thể thanh toán sau khi đơn đã được phục vụ.");
+        }
 
-        // Số tiền theo đơn vị đồng x 100
-        long amountInVndCents = order.getTotalAmount().multiply(BigDecimal.valueOf(100)).longValue();
+        if (tmnCode.isBlank() || hashSecret.isBlank()) {
+            throw new IllegalStateException("Chưa cấu hình tài khoản VNPAY Sandbox.");
+        }
+        ZonedDateTime now = ZonedDateTime.now(VIETNAM_ZONE).withNano(0);
+        if (!BookingOrderService.hasActivePayment(order)) {
+            order.setVnpTxnRef(order.getOrderCode() + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+            order.setPaymentExpiresAt(now.plusMinutes(15).toInstant());
+            order.setPaymentStatus(PaymentStatus.UNPAID);
+            orderRepository.save(order);
+        }
 
-        ZonedDateTime now = ZonedDateTime.now(VIETNAM_ZONE);
-        String createDate = now.format(DATE_FORMATTER);
-        String expireDate = now.plusMinutes(15).format(DATE_FORMATTER);
+        String txnRef = order.getVnpTxnRef();
+        long amountInVndCents = order.getTotalAmount().multiply(BigDecimal.valueOf(100)).longValueExact();
+        ZonedDateTime expiration = order.getPaymentExpiresAt().atZone(VIETNAM_ZONE);
+        String createDate = expiration.minusMinutes(15).format(DATE_FORMATTER);
+        String expireDate = expiration.format(DATE_FORMATTER);
 
         Map<String, String> vnpParams = new HashMap<>();
         vnpParams.put("vnp_Version", "2.1.0");
@@ -140,6 +155,7 @@ public class VnPayService {
      * Xác thực tính toàn vẹn của dữ liệu trả về từ VNPAY qua chữ ký HMAC-SHA512.
      */
     public boolean verifyCallback(Map<String, String> fields) {
+        if (hashSecret.isBlank()) return false;
         String vnpSecureHash = fields.get("vnp_SecureHash");
         if (vnpSecureHash == null || vnpSecureHash.isBlank()) {
             log.warn("Không tìm thấy vnp_SecureHash trong tham số callback");
@@ -177,7 +193,7 @@ public class VnPayService {
         boolean matched = calculatedHash.equalsIgnoreCase(vnpSecureHash);
 
         if (!matched) {
-            log.warn("Chữ ký VNPAY không khớp. Tính toán: {}, VNPAY gửi: {}", calculatedHash, vnpSecureHash);
+            log.warn("Chữ ký VNPAY không khớp.");
         }
 
         return matched;
@@ -188,16 +204,18 @@ public class VnPayService {
      */
     @Transactional
     public PaymentCallbackResultDto processPaymentReturn(Map<String, String> params) {
-        boolean isValidSignature = verifyCallback(params);
+        boolean isValidSignature = tmnCode.equals(params.get("vnp_TmnCode")) && verifyCallback(params);
         if (!isValidSignature) {
             return PaymentCallbackResultDto.builder()
                     .success(false)
+                    .ipnCode("97")
                     .message("Xác thực chữ ký HMAC-SHA512 không thành công. Dữ liệu giao dịch có thể đã bị sửa đổi.")
                     .build();
         }
 
         String txnRef = params.get("vnp_TxnRef");
         String responseCode = params.get("vnp_ResponseCode");
+        String transactionStatus = params.get("vnp_TransactionStatus");
         String transactionNo = params.get("vnp_TransactionNo");
         String bankCode = params.get("vnp_BankCode");
         String payDate = params.get("vnp_PayDate");
@@ -215,15 +233,7 @@ public class VnPayService {
             amount = BigDecimal.valueOf(-1);
         }
 
-        // Tìm đơn hàng tương ứng theo TxnRef hoặc cắt tiền tố orderCode
-        ReservationOrder order = orderRepository.findByVnpTxnRef(txnRef)
-                .orElseGet(() -> {
-                    if (txnRef != null && txnRef.contains("_")) {
-                        String orderCode = txnRef.substring(0, txnRef.indexOf('_'));
-                        return orderRepository.findByOrderCode(orderCode).orElse(null);
-                    }
-                    return null;
-                });
+        ReservationOrder order = txnRef == null ? null : orderRepository.findByVnpTxnRef(txnRef).orElse(null);
 
         if (order == null) {
             log.error("Không tìm thấy đơn hàng với TxnRef={}", txnRef);
@@ -231,6 +241,7 @@ public class VnPayService {
                     .success(false)
                     .txnRef(txnRef)
                     .responseCode(responseCode)
+                    .ipnCode("01")
                     .message("Không tìm thấy đơn hàng tương ứng với mã giao dịch VNPAY.")
                     .build();
         }
@@ -241,8 +252,8 @@ public class VnPayService {
         if (!isAmountMatched) {
             log.error("Số tiền thanh toán callback ({}) không khớp với tổng tiền đơn hàng ({}) cho đơn {}",
                     amount, order.getTotalAmount(), order.getOrderCode());
-            // Nếu đơn chưa thanh toán thành công trước đó, đánh dấu FAILED
-            if (order.getPaymentStatus() != PaymentStatus.PAID && order.getPaymentStatus() != PaymentStatus.FAILED) {
+            if (order.getStatus() == OrderStatus.SERVED && order.getPaymentStatus() != PaymentStatus.PAID
+                    && order.getPaymentStatus() != PaymentStatus.FAILED) {
                 order.setPaymentStatus(PaymentStatus.FAILED);
                 orderRepository.save(order);
                 events.publishEvent(new OrdersChanged());
@@ -256,13 +267,24 @@ public class VnPayService {
                     .transactionNo(transactionNo)
                     .bankCode(bankCode)
                     .payDate(payDate)
+                    .ipnCode("04")
                     .message("Số tiền thanh toán không khớp với tổng giá trị đơn hàng.")
                     .build();
         }
 
         // Đảm bảo tính Idempotency: nếu đơn đã được xác nhận thanh toán trước đó, giữ nguyên trạng thái thành công
         if (order.getPaymentStatus() == PaymentStatus.PAID) {
-            log.info("Đơn hàng {} đã được xác nhận thanh toán trước đó (Idempotent callback)", order.getOrderCode());
+            boolean samePayment = order.getPaymentMethod() == PaymentMethod.VNPAY
+                    && (order.getVnpTransactionNo() == null || order.getVnpTransactionNo().equals(transactionNo));
+            if (!samePayment) {
+                return PaymentCallbackResultDto.builder()
+                        .success(false)
+                        .orderCode(order.getOrderCode())
+                        .txnRef(txnRef)
+                        .ipnCode("99")
+                        .message("Đơn đã tất toán bằng giao dịch khác. Cần kiểm tra đối soát.")
+                        .build();
+            }
             return PaymentCallbackResultDto.builder()
                     .success(true)
                     .orderCode(order.getOrderCode())
@@ -272,40 +294,39 @@ public class VnPayService {
                     .transactionNo(transactionNo)
                     .bankCode(bankCode)
                     .payDate(payDate)
+                    .ipnCode("02")
                     .message("Giao dịch đã được ghi nhận thanh toán thành công trước đó.")
                     .build();
         }
 
-        boolean success = "00".equals(responseCode);
-        String explanation = getResponseMessage(responseCode);
+        if (order.getStatus() != OrderStatus.SERVED) {
+            return PaymentCallbackResultDto.builder()
+                    .success(false)
+                    .orderCode(order.getOrderCode())
+                    .txnRef(txnRef)
+                    .ipnCode("99")
+                    .message("Đơn hàng không ở trạng thái chờ thanh toán.")
+                    .build();
+        }
 
+        boolean success = "00".equals(responseCode) && "00".equals(transactionStatus);
+        String explanation = success || !"00".equals(responseCode)
+                ? getResponseMessage(responseCode) : "VNPAY chưa xác nhận giao dịch thành công.";
+        order.setPaymentExpiresAt(null);
         if (success) {
+            lockRepository.acquire(order.getTableId());
             order.setPaymentStatus(PaymentStatus.PAID);
+            order.setPaymentMethod(PaymentMethod.VNPAY);
+            order.setPaidAt(getPaymentTime(payDate));
+            order.setVnpTransactionNo(transactionNo);
             order.setStatus(OrderStatus.COMPLETED);
             orderRepository.save(order);
-
-            // Tự động giải phóng bàn khi đơn hàng đã hoàn tất thanh toán nếu không còn khách khác dùng bàn
-            try {
-                boolean hasOtherDining = orderRepository.existsByTableIdAndStatusInAndIdNot(
-                        order.getTableId(),
-                        List.of(OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.SERVED),
-                        order.getId()
-                );
-                if (!hasOtherDining) {
-                    catalogTableClient.updateTableStatus(order.getTableId(), "AVAILABLE");
-                }
-            } catch (Exception ex) {
-                log.warn("Không thể cập nhật trạng thái bàn sang AVAILABLE sau khi thanh toán VNPAY: {}", ex.getMessage());
-            }
-
-            log.info("Thanh toán VNPAY thành công cho đơn {}: Số tiền {} VND", order.getOrderCode(), amount);
-            events.publishEvent(new OrdersChanged());
-        } else if (order.getPaymentStatus() != PaymentStatus.FAILED) {
+            BookingOrderService.refreshTableAfterClosing(orderRepository, catalogTableClient, order);
+        } else {
             order.setPaymentStatus(PaymentStatus.FAILED);
             orderRepository.save(order);
-            events.publishEvent(new OrdersChanged());
-            log.warn("Thanh toán VNPAY thất bại cho đơn {}: responseCode={}, lý do: {}", order.getOrderCode(), responseCode, explanation);
         }
+        events.publishEvent(new OrdersChanged());
 
         return PaymentCallbackResultDto.builder()
                 .success(success)
@@ -316,8 +337,20 @@ public class VnPayService {
                 .transactionNo(transactionNo)
                 .bankCode(bankCode)
                 .payDate(payDate)
+                .ipnCode("00")
                 .message(explanation)
                 .build();
+    }
+
+    private Instant getPaymentTime(String value) {
+        if (value != null) {
+            try {
+                return LocalDateTime.parse(value, DATE_FORMATTER).atZone(VIETNAM_ZONE).toInstant();
+            } catch (DateTimeParseException ex) {
+                log.warn("Ngày thanh toán VNPAY không đúng định dạng.");
+            }
+        }
+        return Instant.now();
     }
 
     /**

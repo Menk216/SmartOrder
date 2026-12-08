@@ -86,9 +86,9 @@ class StatisticsServiceTest {
         rawTopSelling.add(new Object[]{"Phở Bò Tái Lăn", 15L, new BigDecimal("1350000")});
         rawTopSelling.add(new Object[]{"Bún Chả Hà Nội", 10L, new BigDecimal("850000")});
 
-        when(orderItemRepository.findTopSellingItems()).thenReturn(rawTopSelling);
+        when(orderItemRepository.findTopSellingItems(null, null)).thenReturn(rawTopSelling);
 
-        RevenueStatisticsResponse response = statisticsService.getRevenueStatistics();
+        RevenueStatisticsResponse response = statisticsService.getRevenueStatistics(null, null);
 
         assertNotNull(response);
         assertEquals(new BigDecimal("600000"), response.getTotalRevenue());
@@ -111,9 +111,9 @@ class StatisticsServiceTest {
     @DisplayName("Tính toán doanh thu khi chưa có đơn hàng nào hoàn thành")
     void testGetRevenueStatisticsEmpty() {
         when(orderRepository.findAll()).thenReturn(List.of());
-        when(orderItemRepository.findTopSellingItems()).thenReturn(List.of());
+        when(orderItemRepository.findTopSellingItems(null, null)).thenReturn(List.of());
 
-        RevenueStatisticsResponse response = statisticsService.getRevenueStatistics();
+        RevenueStatisticsResponse response = statisticsService.getRevenueStatistics(null, null);
 
         assertNotNull(response);
         assertEquals(BigDecimal.ZERO, response.getTotalRevenue());

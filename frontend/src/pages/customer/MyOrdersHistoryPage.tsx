@@ -231,26 +231,29 @@ export const MyOrdersHistoryPage: React.FC = () => {
                     {order.paymentStatus === 'PAID' ? (
                       <span className="text-emerald-700 font-semibold flex items-center gap-1.5">
                         <CheckCircle className="w-4 h-4" />
-                        Đã hoàn tất thanh toán trực tuyến
+                        Đã hoàn tất thanh toán
                       </span>
                     ) : (
-                      <span>Đơn chưa thanh toán - Có thể thanh toán qua VNPAY Sandbox</span>
+                      <span>{order.status === 'SERVED' ? 'Đã phục vụ, chờ thanh toán'
+                        : order.status === 'CANCELLED' ? 'Đơn đã hủy' : 'Có thể thanh toán sau khi món đã được phục vụ'}</span>
                     )}
                   </div>
 
                   <div className="flex items-center gap-2">
                     {/* Nút Xem / Tải Hóa Đơn PDF */}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedInvoiceOrder(order)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#6d492f] bg-[#6d492f]/10 hover:bg-[#6d492f]/20 rounded-xl transition"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>Hóa đơn PDF</span>
-                    </button>
+                    {order.paymentStatus === 'PAID' && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedInvoiceOrder(order)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#6d492f] bg-[#6d492f]/10 hover:bg-[#6d492f]/20 rounded-xl transition"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Hóa đơn PDF</span>
+                      </button>
+                    )}
 
                     {/* Nút Thanh toán VNPAY */}
-                    {order.paymentStatus !== 'PAID' && order.status !== 'CANCELLED' && (
+                    {order.status === 'SERVED' && order.paymentStatus !== 'PAID' && order.totalAmount > 0 && (
                       <button
                         type="button"
                         disabled={payingOrderId === order.id}

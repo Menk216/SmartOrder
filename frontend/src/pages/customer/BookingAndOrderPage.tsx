@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useCartStore } from '../../store/useCartStore';
 import { catalogApi, bookingApi, getOrderRequestError } from '../../api/client';
+import { getUnavailableTableIds } from '../../api/reservationAvailability';
 import { DiningTable, PaymentMethod, CreateOrderRequest } from '../../types';
 import { getRestaurantDate, getTomorrowAtRestaurant, toReservationInstant } from '../../utils/reservationTime';
 import { Calendar, Utensils, CheckCircle2, AlertCircle, ArrowRight, MapPin, Info } from 'lucide-react';
@@ -26,8 +27,8 @@ export const BookingAndOrderPage: React.FC = () => {
     if (queryTableId) return Number(queryTableId);
     return preselectedTableId || 0;
   });
-  const [date, setDate] = useState(() => getTomorrowAtRestaurant(new Date()));
-  const [time, setTime] = useState('18:30');
+  const [date, setDate] = useState(() => searchParams.get('date') || getTomorrowAtRestaurant(new Date()));
+  const [time, setTime] = useState(() => searchParams.get('time') || '18:30');
   const [partySize, setPartySize] = useState(4);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('VNPAY');
   const [note, setNote] = useState('');
@@ -35,52 +36,45 @@ export const BookingAndOrderPage: React.FC = () => {
   // Thông tin liên hệ khách hàng
   const [customerName, setCustomerName] = useState(user?.fullName || '');
   const [customerEmail, setCustomerEmail] = useState(user?.email || '');
-  const [customerPhone, setCustomerPhone] = useState(user?.phone || '0901234567');
+  const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchTables = async () => {
+      const reservationTime = toReservationInstant(date, time);
+      if (!reservationTime || reservationTime.getTime() < Date.now() - 5 * 60_000) {
+        setTableLoadState('failed');
+        setTableNotice('Vui lòng chọn ngày và giờ dùng bữa hợp lệ.');
+        return;
+      }
+      setTableLoadState('loading');
+      setTableNotice(null);
       try {
-        setTableLoadState('loading');
-        const res = await catalogApi.get<DiningTable[]>('/tables');
-        const tableList = res.data;
-        if (!Array.isArray(tableList)) {
-          throw new Error('Phản hồi danh sách bàn không hợp lệ.');
-        }
-
-        const targetId = queryTableId ? Number(queryTableId) : preselectedTableId;
-        const matched = targetId ? tableList.find((t) => t.id === targetId) : undefined;
-        if (matched) {
-          if (matched.status === 'AVAILABLE') {
-            setSelectedTableId(matched.id);
-            setTable(matched.id, matched.tableNumber);
-          } else {
-            setTableNotice(`Bàn ${matched.tableNumber} hiện ${matched.status === 'OCCUPIED' ? 'đang có khách' : 'đã có người đặt'}. Quý khách vui lòng chọn bàn còn trống khác.`);
-            const firstAvail = tableList.find((t) => t.status === 'AVAILABLE');
-            if (firstAvail) {
-              setSelectedTableId(firstAvail.id);
-              setTable(firstAvail.id, firstAvail.tableNumber);
-            }
-          }
-        } else {
-          // Ưu tiên chọn bàn trống có sức chứa phù hợp với số lượng khách mặc định.
-          const suitableTable = tableList.find((t) => t.status === 'AVAILABLE' && t.capacity >= 4)
-            || tableList.find((t) => t.status === 'AVAILABLE');
-          if (suitableTable) {
-            setSelectedTableId(suitableTable.id);
-            setTable(suitableTable.id, suitableTable.tableNumber);
-          } else if (tableList.length > 0) {
-            setSelectedTableId(tableList[0].id);
-          }
-        }
+        const [response, unavailable] = await Promise.all([
+          catalogApi.get<DiningTable[]>('/tables', { signal: controller.signal }),
+          getUnavailableTableIds(reservationTime, controller.signal),
+        ]);
+        if (!Array.isArray(response.data)) throw new Error('Sơ đồ bàn không hợp lệ.');
+        const tableList = response.data.map((table): DiningTable => ({
+          ...table,
+          status: unavailable.has(table.id) ? (table.status === 'OCCUPIED' ? 'OCCUPIED' : 'RESERVED') : 'AVAILABLE',
+        }));
         setTables(tableList);
+        setSelectedTableId((previous) => {
+          const targetId = previous || Number(queryTableId) || preselectedTableId;
+          const target = tableList.find((table) => table.id === targetId && table.status === 'AVAILABLE' && table.capacity >= partySize);
+          return target?.id || tableList.find((table) => table.status === 'AVAILABLE' && table.capacity >= partySize)?.id || 0;
+        });
         setTableLoadState('loaded');
       } catch (err) {
-        console.error('Lỗi khi tải danh sách bàn', err);
+        if (controller.signal.aborted) return;
+        setTableNotice(getOrderRequestError(err, 'Không thể tra cứu bàn vào giờ đã chọn.'));
         setTableLoadState('failed');
       }
     };
     fetchTables();
-  }, [queryTableId, preselectedTableId, setTable]);
+    return () => controller.abort();
+  }, [date, time, partySize, queryTableId, preselectedTableId]);
 
   const selectedTable = tables.find((t) => t.id === selectedTableId);
   const totalFoodAmount = getTotalAmount();

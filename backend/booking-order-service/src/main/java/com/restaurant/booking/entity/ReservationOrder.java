@@ -19,7 +19,7 @@ import java.util.List;
  * Thực thể Đặt bàn và Hóa đơn gọi món trong hệ thống Nhà Hàng Ẩm Thực Bếp Việt.
  */
 @Entity
-@Table(name = "reservation_orders")
+@Table(name = "reservation_orders", indexes = @Index(name = "idx_reservation_vnp_ref", columnList = "vnp_txn_ref"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -68,6 +68,9 @@ public class ReservationOrder {
     @Column(name = "reservation_time", nullable = false)
     private Instant reservationTime;
 
+    @Column(name = "checked_in_at")
+    private Instant checkedInAt;
+
     @Min(1)
     @Column(name = "party_size", nullable = false)
     private int partySize;
@@ -95,6 +98,15 @@ public class ReservationOrder {
 
     @Column(name = "vnp_txn_ref", length = 64)
     private String vnpTxnRef;
+
+    @Column(name = "vnp_transaction_no", length = 64)
+    private String vnpTransactionNo;
+
+    @Column(name = "payment_expires_at")
+    private Instant paymentExpiresAt;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
 
     @Column(name = "email_sent", nullable = false)
     @Builder.Default

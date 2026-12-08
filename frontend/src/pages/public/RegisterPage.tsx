@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { authApi } from '../../api/client';
 import { AuthResponse } from '../../types';
+import { getReturnPath } from '../../utils/returnPath';
 import { User, Mail, Phone, AlertCircle, ArrowRight, UserPlus } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuthStore();
 
   const [username, setUsername] = useState('');
@@ -38,7 +40,8 @@ export const RegisterPage: React.FC = () => {
       });
 
       login(res.data);
-      navigate('/booking', { replace: true });
+      const state = location.state as { returnUrl?: string } | null;
+      navigate(getReturnPath(state?.returnUrl, '/booking'), { replace: true });
     } catch (err: any) {
       const msg = err.response?.data?.message || err.response?.data || 'Đăng ký không thành công.';
       setError(typeof msg === 'string' ? msg : 'Có lỗi xảy ra khi tạo tài khoản.');

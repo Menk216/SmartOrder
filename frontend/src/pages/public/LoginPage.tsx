@@ -3,6 +3,7 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { authApi } from '../../api/client';
 import { AuthResponse } from '../../types';
+import { getReturnPath } from '../../utils/returnPath';
 import { Lock, User, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
 
 declare global {
@@ -25,7 +26,10 @@ export const LoginPage: React.FC = () => {
 
   // Lấy trang cần chuyển hướng sau khi đăng nhập thành công (nếu có)
   const searchParams = new URLSearchParams(location.search);
-  const from = (location.state as any)?.from?.pathname || (location.state as any)?.returnUrl || searchParams.get('returnUrl') || '/';
+  const state = location.state as { from?: { pathname: string; search: string; hash: string }; returnUrl?: string } | null;
+  const target = state?.from ? state.from.pathname + state.from.search + state.from.hash
+    : state?.returnUrl || searchParams.get('returnUrl') || '/';
+  const from = getReturnPath(target, '/');
 
   // Khởi tạo Google Identity Services
   useEffect(() => {
@@ -233,62 +237,9 @@ export const LoginPage: React.FC = () => {
           </div>
         </form>
 
-        {/* Tài khoản mẫu để người chấm thi và giảng viên kiểm thử nhanh */}
-        <div className="bg-[#FFFBEB] p-4 rounded-2xl border border-[#FDE68A] text-xs text-[#92400E] space-y-1.5">
-          <div className="flex justify-between items-center">
-            <p className="font-bold">Tài khoản thử nghiệm sẵn có:</p>
-            <span className="text-[10px] text-amber-700 italic">Bấm để tự điền nhanh</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2 pt-1 font-mono">
-            <button
-              type="button"
-              onClick={() => {
-                setUsername('khachhang');
-                setPassword('123456');
-                setError(null);
-              }}
-              className="text-left p-2 rounded-xl bg-white/70 hover:bg-white border border-[#FDE68A] hover:border-amber-400 transition cursor-pointer"
-              title="Bấm để tự động điền tài khoản Khách hàng"
-            >
-              <p className="font-semibold text-gray-700">Khách hàng:</p>
-              <p className="text-[#8B1E0F] font-bold">khachhang</p>
-              <p className="text-gray-500">123456</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setUsername('staff01');
-                setPassword('123456');
-                setError(null);
-              }}
-              className="text-left p-2 rounded-xl bg-white/70 hover:bg-white border border-[#FDE68A] hover:border-amber-400 transition cursor-pointer"
-              title="Bấm để tự động điền tài khoản Nhân viên"
-            >
-              <p className="font-semibold text-gray-700">Nhân viên:</p>
-              <p className="text-[#8B1E0F] font-bold">staff01</p>
-              <p className="text-gray-500">123456</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setUsername('admin');
-                setPassword('123456');
-                setError(null);
-              }}
-              className="text-left p-2 rounded-xl bg-white/70 hover:bg-white border border-[#FDE68A] hover:border-amber-400 transition cursor-pointer"
-              title="Bấm để tự động điền tài khoản Quản trị"
-            >
-              <p className="font-semibold text-gray-700">Quản trị:</p>
-              <p className="text-[#8B1E0F] font-bold">admin</p>
-              <p className="text-gray-500">123456</p>
-            </button>
-          </div>
-        </div>
-
-
         <div className="text-center text-sm text-[#7d6756]">
           Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-bold text-[#8B1E0F] hover:underline">
+          <Link to="/register" state={{ returnUrl: from }} className="font-bold text-[#8B1E0F] hover:underline">
             Đăng ký tài khoản mới
           </Link>
         </div>

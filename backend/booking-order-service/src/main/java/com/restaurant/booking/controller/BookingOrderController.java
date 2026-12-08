@@ -1,6 +1,7 @@
 package com.restaurant.booking.controller;
 
 import com.restaurant.booking.dto.CreateOrderRequest;
+import com.restaurant.booking.dto.AppendOrderItemsRequest;
 import com.restaurant.booking.dto.OrderDto;
 import com.restaurant.booking.service.BookingOrderService;
 import jakarta.validation.Valid;
@@ -8,9 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -23,8 +26,12 @@ public class BookingOrderController {
         if (auth != null && auth.getCredentials() instanceof Long) {
             return (Long) auth.getCredentials();
         }
-        // Nếu không tìm thấy userId trong credentials (ví dụ khi test), trả về 1L fallback
-        return 1L;
+        throw new AccessDeniedException("Không xác định được tài khoản.");
+    }
+
+    @GetMapping("/table-availability")
+    public ResponseEntity<List<Long>> getUnavailableTableIds(@RequestParam Instant reservationTime) {
+        return ResponseEntity.ok(bookingOrderService.getUnavailableTableIds(reservationTime));
     }
 
     @PostMapping
@@ -52,5 +59,16 @@ public class BookingOrderController {
         Long userId = getUserIdFromAuth(authentication);
         OrderDto order = bookingOrderService.getOrderById(id, userId);
         return ResponseEntity.ok(order);
+    }
+
+    @PostMapping("/{id}/items")
+    public ResponseEntity<OrderDto> appendItems(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody AppendOrderItemsRequest request
+    ) {
+        boolean staff = authentication.getAuthorities().stream()
+                .anyMatch(role -> role.getAuthority().equals("ROLE_STAFF") || role.getAuthority().equals("ROLE_ADMIN"));
+        return ResponseEntity.ok(bookingOrderService.appendItems(id, getUserIdFromAuth(authentication), staff, request.items()));
     }
 }

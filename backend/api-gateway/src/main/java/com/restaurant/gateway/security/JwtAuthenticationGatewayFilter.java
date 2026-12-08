@@ -156,7 +156,8 @@ public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
         if (matchesPrefix(path, "/api/v1/auth")) {
             return true;
         }
-        if (HttpMethod.GET.equals(method) && (matchesPrefix(path, "/api/v1/menu") || matchesPrefix(path, "/api/v1/tables"))) {
+        if (HttpMethod.GET.equals(method) && (matchesPrefix(path, "/api/v1/menu")
+                || matchesPrefix(path, "/api/v1/tables") || "/api/v1/orders/table-availability".equals(path))) {
             return true;
         }
         if (HttpMethod.POST.equals(method) && "/api/v1/menu/ai-recommend".equals(path)) {

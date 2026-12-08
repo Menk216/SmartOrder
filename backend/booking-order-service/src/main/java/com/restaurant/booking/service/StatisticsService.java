@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -35,8 +36,14 @@ public class StatisticsService {
     private static final DateTimeFormatter MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM").withZone(VIETNAM_ZONE);
 
     @Transactional(readOnly = true)
-    public RevenueStatisticsResponse getRevenueStatistics() {
-        List<ReservationOrder> allOrders = orderRepository.findAll();
+    public RevenueStatisticsResponse getRevenueStatistics(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+        }
+        Instant start = from == null ? null : from.atStartOfDay(VIETNAM_ZONE).toInstant();
+        Instant end = to == null ? null : to.plusDays(1).atStartOfDay(VIETNAM_ZONE).toInstant();
+        List<ReservationOrder> allOrders = start == null && end == null
+                ? orderRepository.findAll() : orderRepository.findForRevenuePeriod(start, end);
 
         List<ReservationOrder> completedOrders = allOrders.stream()
                 .filter(o -> o.getStatus() == OrderStatus.COMPLETED && o.getPaymentStatus() == com.restaurant.booking.entity.PaymentStatus.PAID)
@@ -52,8 +59,8 @@ public class StatisticsService {
 
         // Gom nhóm doanh thu theo ngày
         Map<String, List<ReservationOrder>> ordersByDate = completedOrders.stream()
-                .filter(o -> o.getCreatedAt() != null)
-                .collect(Collectors.groupingBy(o -> DATE_FORMATTER.format(o.getCreatedAt()), TreeMap::new, Collectors.toList()));
+                .filter(o -> paymentTime(o) != null)
+                .collect(Collectors.groupingBy(o -> DATE_FORMATTER.format(paymentTime(o)), TreeMap::new, Collectors.toList()));
 
         List<DateRevenueDto> revenueByDate = ordersByDate.entrySet().stream()
                 .map(entry -> {
@@ -71,8 +78,8 @@ public class StatisticsService {
 
         // Gom nhóm doanh thu theo tháng
         Map<String, List<ReservationOrder>> ordersByMonth = completedOrders.stream()
-                .filter(o -> o.getCreatedAt() != null)
-                .collect(Collectors.groupingBy(o -> MONTH_FORMATTER.format(o.getCreatedAt()), TreeMap::new, Collectors.toList()));
+                .filter(o -> paymentTime(o) != null)
+                .collect(Collectors.groupingBy(o -> MONTH_FORMATTER.format(paymentTime(o)), TreeMap::new, Collectors.toList()));
 
         List<DateRevenueDto> revenueByMonth = ordersByMonth.entrySet().stream()
                 .map(entry -> {
@@ -91,7 +98,7 @@ public class StatisticsService {
         // Lấy danh sách Top món ăn bán chạy
         List<TopSellingItemDto> topSellingItems = new ArrayList<>();
         try {
-            List<Object[]> rawTopItems = orderItemRepository.findTopSellingItems();
+            List<Object[]> rawTopItems = orderItemRepository.findTopSellingItems(start, end);
             if (rawTopItems != null) {
                 for (Object[] row : rawTopItems) {
                     if (row != null && row.length >= 3) {
@@ -119,5 +126,9 @@ public class StatisticsService {
                 .revenueByMonth(revenueByMonth)
                 .topSellingItems(topSellingItems)
                 .build();
+    }
+    private Instant paymentTime(ReservationOrder order) {
+        if (order.getPaidAt() != null) return order.getPaidAt();
+        return order.getUpdatedAt() == null ? order.getCreatedAt() : order.getUpdatedAt();
     }
 }

@@ -6,19 +6,26 @@ import { DollarSign, ShoppingBag, CheckCircle, TrendingUp, Award, Printer, Refre
 export const AdminRevenueStatsPage: React.FC = () => {
   const [stats, setStats] = useState<RevenueStatisticsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [error, setError] = useState(false);
   const [chartView, setChartView] = useState<'DATE' | 'MONTH'>('DATE');
 
   useEffect(() => {
-    fetchStatistics();
+    void fetchStatistics();
   }, []);
 
-  const fetchStatistics = async () => {
+  const fetchStatistics = async (start = from, end = to) => {
     try {
       setLoading(true);
-      const res = await bookingApi.get('/admin/statistics/revenue');
+      setError(false);
+      const res = await bookingApi.get('/admin/statistics/revenue', {
+        params: { from: start || undefined, to: end || undefined },
+      });
       setStats(res.data);
     } catch (err) {
       console.error('Lỗi khi tải số liệu thống kê doanh thu:', err);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -59,7 +66,7 @@ export const AdminRevenueStatsPage: React.FC = () => {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={fetchStatistics}
+              onClick={() => void fetchStatistics()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-[#faf5ef] text-[#6d492f] text-xs font-bold rounded-xl border border-[#d9c7b6] transition"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -75,10 +82,39 @@ export const AdminRevenueStatsPage: React.FC = () => {
           </div>
         </div>
 
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+          event.preventDefault();
+          void fetchStatistics();
+        }}>
+          <label className="grid gap-1 text-sm font-semibold">
+            Từ ngày
+            <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)}
+              className="rounded-lg border border-[#d7bda0] bg-white px-3 py-2" />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Đến ngày
+            <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)}
+              className="rounded-lg border border-[#d7bda0] bg-white px-3 py-2" />
+          </label>
+          <button type="submit" disabled={loading}
+            className="rounded-lg bg-[#6d492f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+            Xem báo cáo
+          </button>
+          {(from || to) && <button type="button" disabled={loading} onClick={() => {
+            setFrom('');
+            setTo('');
+            void fetchStatistics('', '');
+          }} className="px-2 py-2 text-sm font-semibold underline">Xóa bộ lọc</button>}
+        </form>
+
         {loading ? (
           <div className="bg-white rounded-2xl border border-[#e8dbce] p-16 text-center text-xs text-[#7d6756]">
             Đang tổng hợp dữ liệu doanh thu từ hệ thống Bếp Việt...
           </div>
+        ) : error ? (
+          <p role="alert" className="rounded-2xl border border-red-200 bg-white p-6 text-sm text-red-700">
+            Không thể tải báo cáo. Hãy kiểm tra khoảng ngày và thử lại.
+          </p>
         ) : !stats ? (
           <div className="bg-white rounded-2xl border border-[#e8dbce] p-16 text-center text-xs text-[#7d6756]">
             Chưa có dữ liệu thống kê nào được ghi nhận.

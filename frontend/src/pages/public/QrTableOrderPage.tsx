@@ -130,7 +130,26 @@ export const QrTableOrderPage: React.FC = () => {
         })),
       };
 
-      const res = await bookingApi.post<ReservationOrder>('/orders', orderPayload);
+      const { data: orders } = await bookingApi.get<ReservationOrder[]>('/orders/my');
+      const activeOrder = orders.find((order) => order.tableId === table.id
+        && order.paymentStatus !== 'PAID'
+        && ((order.status === 'CONFIRMED' && order.checkedInAt)
+          || order.status === 'PREPARING' || order.status === 'SERVED'));
+      const pendingCheckIn = orders.some((order) => order.tableId === table.id
+        && (order.status === 'CONFIRMED' || order.status === 'PENDING')
+        && Math.abs(Date.now() - Date.parse(order.reservationTime)) <= 2 * 60 * 60_000);
+      if (!activeOrder && pendingCheckIn) {
+        setOrderError('Vui lòng nhờ nhân viên xác nhận nhận bàn trước khi gọi thêm món.');
+        return;
+      }
+      const res = activeOrder
+        ? await bookingApi.post<ReservationOrder>(`/orders/${activeOrder.id}/items`, {
+            items: orderPayload.items?.map((item) => ({
+              ...item,
+              note: [item.note, orderPayload.note].filter(Boolean).join(' · ') || undefined,
+            })),
+          })
+        : await bookingApi.post<ReservationOrder>('/orders', orderPayload);
       setOrderSuccessData(res.data);
       clearCart();
     } catch (err) {
