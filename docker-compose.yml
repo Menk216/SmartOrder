@@ -131,7 +131,7 @@ services:
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://cheapkeyai.shop/v1}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       CACHE_TYPE: redis
       REDIS_HOST: redis
       REDIS_PORT: 6379

@@ -48,11 +48,11 @@ public class AiRecommendationService {
     @Value("${gemini.api-key:}")
     private String geminiApiKey;
 
-    @Value("${gemini.model:gemini-2.5-flash}")
+    @Value("${gemini.model:gemini-3.5-flash-lite}")
     private String geminiModel;
 
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
+            .connectTimeout(Duration.ofSeconds(5))
             .build();
 
     @Data
@@ -110,19 +110,36 @@ public class AiRecommendationService {
     }
 
     private AiResult callAiModel(List<MenuItem> items, int partySize, BigDecimal budget, String preference, String note) {
-        // Ưu tiên 1: Google GenAI format (tương thích cheapkeyai.shop / Google GenAI SDK)
-        AiResult result = callGoogleGenAi(items, partySize, budget, preference, note);
-        if (result != null && !result.getSelectedIds().isEmpty()) {
-            return result;
-        }
-
-        // Ưu tiên 2: OpenAI chat completions format
-        result = callOpenAiFormat(items, partySize, budget, preference, note);
-        if (result != null && !result.getSelectedIds().isEmpty()) {
-            return result;
+        // Ưu tiên định dạng khớp với GEMINI_BASE_URL để tránh chờ timeout ở endpoint không tương thích làm vượt ngưỡng 30s của Gateway
+        if (shouldPreferGoogleGenAi()) {
+            AiResult result = callGoogleGenAi(items, partySize, budget, preference, note, Duration.ofSeconds(15));
+            if (result != null && !result.getSelectedIds().isEmpty()) {
+                return result;
+            }
+            result = callOpenAiFormat(items, partySize, budget, preference, note, Duration.ofSeconds(8));
+            if (result != null && !result.getSelectedIds().isEmpty()) {
+                return result;
+            }
+        } else {
+            AiResult result = callOpenAiFormat(items, partySize, budget, preference, note, Duration.ofSeconds(15));
+            if (result != null && !result.getSelectedIds().isEmpty()) {
+                return result;
+            }
+            result = callGoogleGenAi(items, partySize, budget, preference, note, Duration.ofSeconds(8));
+            if (result != null && !result.getSelectedIds().isEmpty()) {
+                return result;
+            }
         }
 
         return null;
+    }
+
+    private boolean shouldPreferGoogleGenAi() {
+        if (geminiBaseUrl == null || geminiBaseUrl.isBlank()) {
+            return false;
+        }
+        String normalized = geminiBaseUrl.trim().toLowerCase(Locale.ROOT);
+        return normalized.contains("generativelanguage.googleapis.com") || normalized.contains("/v1beta");
     }
 
     private String buildPrompt(List<MenuItem> items, int partySize, BigDecimal budget, String preference, String note) {
@@ -162,7 +179,7 @@ public class AiRecommendationService {
         return prompt.toString();
     }
 
-    private AiResult callGoogleGenAi(List<MenuItem> items, int partySize, BigDecimal budget, String preference, String note) {
+    private AiResult callGoogleGenAi(List<MenuItem> items, int partySize, BigDecimal budget, String preference, String note, Duration requestTimeout) {
         try {
             String cleanBase = geminiBaseUrl != null ? geminiBaseUrl.replaceAll("/(v1|v1beta)/?$", "") : "https://cheapkeyai.shop";
             String endpoint = cleanBase + "/v1beta/models/" + geminiModel + ":generateContent";
@@ -180,7 +197,7 @@ public class AiRecommendationService {
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
-                    .timeout(Duration.ofSeconds(18))
+                    .timeout(requestTimeout)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", geminiApiKey.trim())
                     .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8))
@@ -200,7 +217,7 @@ public class AiRecommendationService {
         return null;
     }
 
-    private AiResult callOpenAiFormat(List<MenuItem> items, int partySize, BigDecimal budget, String preference, String note) {
+    private AiResult callOpenAiFormat(List<MenuItem> items, int partySize, BigDecimal budget, String preference, String note, Duration requestTimeout) {
         try {
             String endpoint;
             if (geminiBaseUrl.endsWith("/chat/completions")) {
@@ -225,7 +242,7 @@ public class AiRecommendationService {
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
-                    .timeout(Duration.ofSeconds(18))
+                    .timeout(requestTimeout)
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + geminiApiKey.trim())
                     .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8))

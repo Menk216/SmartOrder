@@ -43,7 +43,7 @@ class AiRecommendationServiceTest {
     void setUp() {
         ReflectionTestUtils.setField(aiRecommendationService, "geminiBaseUrl", "https://cheapkeyai.shop/v1");
         ReflectionTestUtils.setField(aiRecommendationService, "geminiApiKey", "");
-        ReflectionTestUtils.setField(aiRecommendationService, "geminiModel", "gemini-2.5-flash");
+        ReflectionTestUtils.setField(aiRecommendationService, "geminiModel", "gemini-3.5-flash-lite");
 
         sampleMenu = new ArrayList<>();
         sampleMenu.add(MenuItem.builder().id(1L).name("Cơm niêu Bếp Việt cháy giòn").price(new BigDecimal("45000")).category("Món chính & Cơm niêu").status(MenuItemStatus.AVAILABLE).build());
@@ -196,5 +196,18 @@ class AiRecommendationServiceTest {
         List<Long> ids = (List<Long>) ReflectionTestUtils.getField(aiResult, "selectedIds");
         assertNotNull(ids);
         assertEquals(List.of(1L, 2L, 8L), ids);
+    }
+
+    @Test
+    @DisplayName("Endpoint routing - Ưu tiên OpenAI format cho proxy /v1 và Google GenAI cho /v1beta hoặc googleapis")
+    void testShouldPreferGoogleGenAiRouting() {
+        ReflectionTestUtils.setField(aiRecommendationService, "geminiBaseUrl", "https://cheapkeyai.shop/v1");
+        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(aiRecommendationService, "shouldPreferGoogleGenAi")));
+
+        ReflectionTestUtils.setField(aiRecommendationService, "geminiBaseUrl", "https://generativelanguage.googleapis.com");
+        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(aiRecommendationService, "shouldPreferGoogleGenAi")));
+
+        ReflectionTestUtils.setField(aiRecommendationService, "geminiBaseUrl", "https://cheapkeyai.shop/v1beta");
+        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(aiRecommendationService, "shouldPreferGoogleGenAi")));
     }
 }
