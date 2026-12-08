@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.util.Locale;
+import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
@@ -93,40 +95,15 @@ public class CatalogTableClient {
             return false;
         }
 
-        String normalizedStatus = status.trim().toUpperCase();
-        String bearerToken = internalTokenProvider != null ? internalTokenProvider.getOrGenerateBearerToken() : null;
-
-        // 1. Thử gọi endpoint nội bộ /api/v1/internal/tables/{id}/status
+        String normalizedStatus = status.trim().toUpperCase(Locale.ROOT);
         try {
-            var request = catalogRestClient.patch()
+            catalogRestClient.patch()
                     .uri("/api/v1/internal/tables/{id}/status", tableId)
-                    .body(java.util.Map.of("status", normalizedStatus));
-
-            if (bearerToken != null) {
-                request.header("Authorization", bearerToken);
-            }
-            request.header("X-Internal-Service", "booking-order-service");
-
-            request.retrieve().toBodilessEntity();
-            log.info("Cập nhật thành công trạng thái bàn ID {} sang {} (internal)", tableId, normalizedStatus);
-            return true;
-        } catch (Exception ex) {
-            log.warn("Không thể cập nhật trạng thái bàn ID {} qua internal endpoint: {}. Thử qua staff endpoint...", tableId, ex.getMessage());
-        }
-
-        // 2. Dự phòng gọi endpoint nhân viên /api/v1/staff/tables/{id}/status kèm Authorization header hợp lệ
-        try {
-            var request = catalogRestClient.patch()
-                    .uri("/api/v1/staff/tables/{id}/status", tableId)
-                    .body(java.util.Map.of("status", normalizedStatus));
-
-            if (bearerToken != null) {
-                request.header("Authorization", bearerToken);
-            }
-            request.header("X-Internal-Service", "booking-order-service");
-
-            request.retrieve().toBodilessEntity();
-            log.info("Cập nhật thành công trạng thái bàn ID {} sang {} (staff)", tableId, normalizedStatus);
+                    .headers(headers -> headers.setBearerAuth(internalTokenProvider.createToken()))
+                    .body(Map.of("status", normalizedStatus))
+                    .retrieve()
+                    .toBodilessEntity();
+            log.info("Cập nhật thành công trạng thái bàn ID {} sang {}", tableId, normalizedStatus);
             return true;
         } catch (Exception ex) {
             log.error("Không thể cập nhật trạng thái bàn ID {} qua Catalog Service: {}", tableId, ex.getMessage());

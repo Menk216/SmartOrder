@@ -3,10 +3,12 @@ package com.restaurant.booking.service;
 import com.restaurant.booking.client.CatalogTableClient;
 import com.restaurant.booking.dto.*;
 import com.restaurant.booking.entity.*;
+import com.restaurant.booking.realtime.OrdersPublisher.OrdersChanged;
 import com.restaurant.booking.repository.ReservationOrderRepository;
 import com.restaurant.booking.repository.TableReservationLockRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,7 @@ public class BookingOrderService {
     private final TableReservationLockRepository lockRepository;
     private final CatalogTableClient catalogTableClient;
     private final EmailNotificationService emailNotificationService;
+    private final ApplicationEventPublisher events;
 
     private final ConcurrentHashMap<Long, Object> tableMutexes = new ConcurrentHashMap<>();
 
@@ -174,6 +177,7 @@ public class BookingOrderService {
                 log.warn("Gửi email xác nhận không thành công: {}", ex.getMessage());
             }
 
+            events.publishEvent(new OrdersChanged());
             return toDto(savedOrder);
         }
     }
@@ -273,6 +277,7 @@ public class BookingOrderService {
         }
 
         ReservationOrder updated = orderRepository.save(order);
+        events.publishEvent(new OrdersChanged());
         OrderDto dto = toDto(updated);
         dto.setTableStatusUpdated(tableStatusUpdated);
         return dto;
@@ -322,6 +327,7 @@ public class BookingOrderService {
         }
 
         ReservationOrder updated = orderRepository.save(order);
+        events.publishEvent(new OrdersChanged());
         OrderDto dto = toDto(updated);
         dto.setTableStatusUpdated(tableStatusUpdated);
         return dto;

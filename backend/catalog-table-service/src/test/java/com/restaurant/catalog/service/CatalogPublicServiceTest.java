@@ -1,5 +1,7 @@
 package com.restaurant.catalog.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.restaurant.catalog.entity.DiningTable;
 import com.restaurant.catalog.entity.MenuItem;
 import com.restaurant.catalog.entity.MenuItemStatus;
@@ -41,6 +43,9 @@ class CatalogPublicServiceTest {
 
     @InjectMocks
     private DiningTableService diningTableService;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     private MenuItem sampleItem;
     private DiningTable sampleTable;

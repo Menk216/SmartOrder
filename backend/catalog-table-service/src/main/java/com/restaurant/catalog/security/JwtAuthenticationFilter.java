@@ -1,6 +1,7 @@
 package com.restaurant.catalog.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
@@ -13,9 +14,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import javax.crypto.SecretKey;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -26,11 +27,17 @@ import java.util.Collections;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    @Value("${jwt.secret:DoAnJ2EE_SuperSecretKey_For_Jwt_Authentication_2026_Minimum32Bytes}")
-    private String secretKey;
+    private final JwtParser userParser;
+    private final JwtParser internalParser;
 
-    private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
+    public JwtAuthenticationFilter(@Value("${jwt.secret}") String userSecret,
+                                   @Value("${INTERNAL_JWT_SECRET:}") String internalSecret) {
+        userParser = parser(userSecret);
+        internalParser = parser(StringUtils.hasText(internalSecret) ? internalSecret : userSecret);
+    }
+
+    private JwtParser parser(String secret) {
+        return Jwts.parser().verifyWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8))).build();
     }
 
     @Override
@@ -48,16 +55,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         final String token = authHeader.substring(7);
         try {
-            Claims claims = Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+            boolean internalRequest = request.getRequestURI().substring(request.getContextPath().length())
+                    .startsWith("/api/v1/internal/");
+            Claims claims = (internalRequest ? internalParser : userParser).parseSignedClaims(token).getPayload();
 
             String username = claims.getSubject();
             String role = (String) claims.get("role");
 
-            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (username != null && internalRequest == "INTERNAL_BOOKING".equals(role)
+                    && SecurityContextHolder.getContext().getAuthentication() == null) {
                 SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + role);
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                         username,

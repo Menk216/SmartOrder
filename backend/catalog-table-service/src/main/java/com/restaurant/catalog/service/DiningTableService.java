@@ -4,10 +4,12 @@ import com.restaurant.catalog.dto.DiningTableRequest;
 import com.restaurant.catalog.entity.DiningTable;
 import com.restaurant.catalog.entity.TableStatus;
 import com.restaurant.catalog.exception.ResourceNotFoundException;
+import com.restaurant.catalog.realtime.TablesPublisher.TablesChanged;
 import com.restaurant.catalog.repository.DiningTableRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ public class DiningTableService {
 
     private final DiningTableRepository tableRepository;
     private final QrCodeGeneratorService qrCodeGeneratorService;
+    private final ApplicationEventPublisher events;
 
     @Value("${app.frontend-base-url:${app.frontend-url:http://localhost:5173}}")
     private String frontendUrl;
@@ -59,9 +62,14 @@ public class DiningTableService {
     @Transactional
     public DiningTable updateTableStatus(Long id, TableStatus status) {
         DiningTable table = getTableById(id);
+        if (table.getStatus() == status) {
+            return table;
+        }
         table.setStatus(status);
         log.info("Cập nhật trạng thái bàn {} (ID: {}) thành {}", table.getTableNumber(), id, status);
-        return tableRepository.save(table);
+        DiningTable saved = tableRepository.save(table);
+        events.publishEvent(new TablesChanged());
+        return saved;
     }
 
     @Transactional
@@ -80,6 +88,7 @@ public class DiningTableService {
                 .build();
 
         DiningTable saved = tableRepository.save(table);
+        events.publishEvent(new TablesChanged());
         log.info("Đã tạo mới bàn ăn: ID={}, Số bàn='{}', Khu vực='{}'", saved.getId(), saved.getTableNumber(), saved.getArea());
         return saved;
     }
@@ -104,6 +113,7 @@ public class DiningTableService {
         }
 
         DiningTable updated = tableRepository.save(table);
+        events.publishEvent(new TablesChanged());
         log.info("Đã cập nhật bàn ăn: ID={}, Số bàn='{}'", updated.getId(), updated.getTableNumber());
         return updated;
     }
@@ -112,6 +122,7 @@ public class DiningTableService {
     public void deleteTable(Long id) {
         DiningTable table = getTableById(id);
         tableRepository.delete(table);
+        events.publishEvent(new TablesChanged());
         log.info("Đã xóa bàn ăn thành công: ID={}", id);
     }
 }

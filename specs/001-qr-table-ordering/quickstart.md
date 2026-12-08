@@ -87,7 +87,36 @@ Truy cập ứng dụng tại `http://localhost:5173`.
 
 ---
 
-## 4. Tài Khoản Mẫu Khởi Tạo Sẵn (Seeded Accounts)
+## 4. Cập nhật thời gian thực cho Bếp và Sơ đồ bàn
+
+Docker Compose chạy RabbitMQ cùng ứng dụng. Đặt `RABBITMQ_PASSWORD` trong tệp `.env` trước lần khởi động đầu tiên. Có thể tạo giá trị ngẫu nhiên trong PowerShell bằng `[Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')`. Tài khoản mặc định của Compose là `smartorder` và có thể đổi qua `RABBITMQ_USER`. Giữ thông tin đăng nhập nhất quán với dữ liệu RabbitMQ đã khởi tạo.
+
+```powershell
+docker compose up -d --build
+```
+
+Để chỉ dùng Docker cho RabbitMQ và tiếp tục chạy ứng dụng bằng `npm run start`, khởi động bằng `docker compose up -d --wait rabbitmq` rồi đặt các biến sau trong `.env`.
+
+| Biến | Giá trị khi chạy cục bộ |
+|---|---|
+| `REALTIME_ENABLED` | `true` cho Catalog và Booking |
+| `SPRING_RABBITMQ_HOST` | `localhost` |
+| `SPRING_RABBITMQ_USERNAME` | Giá trị `RABBITMQ_USER` của Compose, mặc định là `smartorder` |
+| `SPRING_RABBITMQ_PASSWORD` | Cùng giá trị với `RABBITMQ_PASSWORD` |
+| `RABBITMQ_STOMP_PORT` | `61613` cho Booking |
+| `REALTIME_ALLOWED_ORIGINS` | Danh sách origin frontend phân cách bằng dấu phẩy. Mặc định gồm cổng 5173 trên `localhost` và `127.0.0.1`. |
+
+Với môi trường triển khai riêng, bật plugin `rabbitmq_stomp` và cho Catalog, Booking truy cập cùng virtual host RabbitMQ qua AMQP. Booking cũng cần kết nối đến cổng STOMP. Có thể cấu hình tên máy chủ riêng qua `RABBITMQ_STOMP_HOST` và bật xác minh TLS bằng `RABBITMQ_STOMP_SSL=true` khi dùng cổng STOMP TLS. Nếu frontend ở tên miền khác, đặt origin thực tế trong `REALTIME_ALLOWED_ORIGINS` và cấu hình `VITE_REALTIME_URL` trỏ đến `wss://<booking-host>/api/v1/realtime` khi dựng frontend. Khi `VITE_ORDER_API_URL` đã trỏ đúng Booking API, frontend tự suy ra đường dẫn WebSocket từ URL đó. Chỉ công khai endpoint WebSocket của Booking.
+
+Khi dùng CloudAMQP trên Heroku, gắn cùng một add-on RabbitMQ vào Catalog và Booking để cả hai dịch vụ nhận `CLOUDAMQP_URL`. Đặt `RABBITMQ_STOMP_SSL=true` và `RABBITMQ_STOMP_PORT=61614` ở Booking.
+
+Booking dùng JWT nội bộ có thời hạn 2 phút để cập nhật trạng thái bàn qua Catalog. Khi triển khai, dùng một `JWT_SECRET` ngẫu nhiên cho cả ba dịch vụ và đặt thêm một `INTERNAL_JWT_SECRET` riêng cho Catalog và Booking. Mỗi khóa phải có tối thiểu 32 byte. Khi phát triển cục bộ, hai loại JWT có thể dùng chung khóa `JWT_SECRET`.
+
+RabbitMQ chuyển tiếp thông báo sau khi lưu thành công. Kênh `/topic/smartorder.tables.changed` dùng mã đăng ký `tables` và phục vụ cả sơ đồ công khai. Kênh `/topic/smartorder.orders.changed` dùng mã đăng ký `orders` và chỉ cho `STAFF` và `ADMIN` có JWT hợp lệ trong header `Authorization` của STOMP `CONNECT`. Thông báo chỉ yêu cầu trình duyệt đọc lại dữ liệu qua REST. Hai màn hình nhân viên cho biết đang nhận cập nhật trực tiếp hay đồng bộ định kỳ. Khi mất WebSocket, màn hình đang hiển thị đọc lại dữ liệu mỗi 15 giây và đồng bộ ngay khi đăng ký lại thành công. Khi kết nối ổn định, màn hình vẫn đối chiếu với REST mỗi phút để phục hồi nếu bỏ lỡ tín hiệu.
+
+---
+
+## 5. Tài Khoản Mẫu Khởi Tạo Sẵn (Seeded Accounts)
 
 | Nhóm người dùng | Vai trò | Username | Password | Mô tả quyền hạn |
 |---|---|---|---|---|
@@ -98,7 +127,7 @@ Truy cập ứng dụng tại `http://localhost:5173`.
 
 ---
 
-## 5. Lệnh Kiểm Tra Chất Lượng Toàn Dự Án (`npm run verify`)
+## 6. Lệnh Kiểm Tra Chất Lượng Toàn Dự Án (`npm run verify`)
 
 Từ thư mục gốc `d:\DoAnJ2EE`:
 
@@ -110,7 +139,7 @@ Lệnh này tự động chạy kiểm thử đơn vị & tích hợp trên cả
 
 ---
 
-## 6. Hướng Dẫn Deploy Miễn Phí (Cloud Deployment)
+## 7. Hướng Dẫn Deploy Miễn Phí (Cloud Deployment)
 
 1. **Database (Aiven MySQL Free Tier)**:
    - Tạo dịch vụ MySQL miễn phí trên Aiven, lấy chuỗi kết nối JDBC điền vào biến môi trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.

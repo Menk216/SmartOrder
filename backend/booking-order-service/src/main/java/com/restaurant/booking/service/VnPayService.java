@@ -6,10 +6,12 @@ import com.restaurant.booking.dto.VnPayCreatePaymentResponse;
 import com.restaurant.booking.entity.OrderStatus;
 import com.restaurant.booking.entity.PaymentStatus;
 import com.restaurant.booking.entity.ReservationOrder;
+import com.restaurant.booking.realtime.OrdersPublisher.OrdersChanged;
 import com.restaurant.booking.repository.ReservationOrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,7 @@ public class VnPayService {
 
     private final ReservationOrderRepository orderRepository;
     private final CatalogTableClient catalogTableClient;
+    private final ApplicationEventPublisher events;
 
     @Value("${vnpay.tmn-code:DEMOV210}")
     private String tmnCode;
@@ -239,9 +242,10 @@ public class VnPayService {
             log.error("Số tiền thanh toán callback ({}) không khớp với tổng tiền đơn hàng ({}) cho đơn {}",
                     amount, order.getTotalAmount(), order.getOrderCode());
             // Nếu đơn chưa thanh toán thành công trước đó, đánh dấu FAILED
-            if (order.getPaymentStatus() != PaymentStatus.PAID) {
+            if (order.getPaymentStatus() != PaymentStatus.PAID && order.getPaymentStatus() != PaymentStatus.FAILED) {
                 order.setPaymentStatus(PaymentStatus.FAILED);
                 orderRepository.save(order);
+                events.publishEvent(new OrdersChanged());
             }
             return PaymentCallbackResultDto.builder()
                     .success(false)
@@ -295,9 +299,11 @@ public class VnPayService {
             }
 
             log.info("Thanh toán VNPAY thành công cho đơn {}: Số tiền {} VND", order.getOrderCode(), amount);
-        } else {
+            events.publishEvent(new OrdersChanged());
+        } else if (order.getPaymentStatus() != PaymentStatus.FAILED) {
             order.setPaymentStatus(PaymentStatus.FAILED);
             orderRepository.save(order);
+            events.publishEvent(new OrdersChanged());
             log.warn("Thanh toán VNPAY thất bại cho đơn {}: responseCode={}, lý do: {}", order.getOrderCode(), responseCode, explanation);
         }
 

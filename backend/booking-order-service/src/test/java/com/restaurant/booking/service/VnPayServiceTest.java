@@ -1,5 +1,7 @@
 package com.restaurant.booking.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.restaurant.booking.client.CatalogTableClient;
 import com.restaurant.booking.dto.PaymentCallbackResultDto;
 import com.restaurant.booking.dto.VnPayCreatePaymentResponse;
@@ -36,6 +38,9 @@ class VnPayServiceTest {
 
     @Mock
     private CatalogTableClient catalogTableClient;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private VnPayService vnPayService;

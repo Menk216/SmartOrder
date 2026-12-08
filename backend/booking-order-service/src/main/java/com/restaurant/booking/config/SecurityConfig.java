@@ -1,7 +1,9 @@
 package com.restaurant.booking.config;
 
 import com.restaurant.booking.security.JwtAuthenticationFilter;
+import com.restaurant.booking.realtime.RealtimeWebSocketConfig;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -38,6 +40,8 @@ public class SecurityConfig {
                 .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::disable))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Trình duyệt gửi JWT ở khung STOMP CONNECT sau khi nâng cấp WebSocket.
+                        .requestMatchers(HttpMethod.GET, RealtimeWebSocketConfig.ENDPOINT).permitAll()
                         // Cho phép VNPAY callback không cần token
                         .requestMatchers("/api/v1/payments/vnpay/return", "/api/v1/payments/vnpay/callback").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()

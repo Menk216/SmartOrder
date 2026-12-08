@@ -2,22 +2,27 @@ package com.restaurant.booking.security;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class InternalTokenProviderTest {
 
     @Test
-    @DisplayName("Tự sinh JWT token nội bộ hợp lệ với role STAFF khi không có request context")
+    @DisplayName("Phát hành JWT nội bộ với khóa riêng và quyền giới hạn")
     void testGenerateServiceToken() {
-        InternalTokenProvider provider = new InternalTokenProvider();
-        ReflectionTestUtils.setField(provider, "secretKey", "DoAnJ2EE_SuperSecretKey_For_Jwt_Authentication_2026_Minimum32Bytes");
+        String internalSecret = UUID.randomUUID().toString();
+        String userSecret = UUID.randomUUID().toString();
+        InternalTokenProvider provider = new InternalTokenProvider(internalSecret, userSecret);
 
-        String bearerToken = provider.getOrGenerateBearerToken();
+        String token = provider.createToken();
+        var claims = new JwtTokenParser(internalSecret).parse(token);
 
-        assertNotNull(bearerToken);
-        assertTrue(bearerToken.startsWith("Bearer "));
-        assertTrue(bearerToken.length() > 20);
+        assertEquals("booking-order-service", claims.getSubject());
+        assertEquals("INTERNAL_BOOKING", claims.get("role", String.class));
+        assertTrue(claims.getExpiration().toInstant().isAfter(Instant.now()));
+        assertThrows(io.jsonwebtoken.JwtException.class, () -> new JwtTokenParser(userSecret).parse(token));
     }
 }

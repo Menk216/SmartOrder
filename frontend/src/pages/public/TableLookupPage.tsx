@@ -1,47 +1,34 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LayoutGrid, Info, ShieldCheck } from 'lucide-react';
 import { catalogApi } from '../../api/client';
+import { TABLES_TOPICS, useRealtimeData } from '../../api/useRealtimeData';
 import { DiningTable } from '../../types';
 import { TableCard } from '../../components/common/TableCard';
 import { useAuthStore } from '../../store/useAuthStore';
 
 export const TableLookupPage: React.FC = () => {
   const { user } = useAuthStore();
-  const [tables, setTables] = useState<DiningTable[]>([]);
   const [selectedArea, setSelectedArea] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [minCapacity, setMinCapacity] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
 
   const isStaffOrAdmin = user?.role === 'STAFF' || user?.role === 'ADMIN';
 
-  useEffect(() => {
-    const fetchTables = async () => {
-      setLoading(true);
-      try {
-        const params: Record<string, any> = {};
-        if (selectedStatus !== 'ALL') {
-          params.status = selectedStatus;
-        }
-        if (selectedArea !== 'ALL') {
-          params.area = selectedArea;
-        }
-        if (minCapacity > 0) {
-          params.minCapacity = minCapacity;
-        }
-
-        const res = await catalogApi.get<DiningTable[]>('/tables', { params });
-        setTables(res.data);
-      } catch (err) {
-        console.error('Không thể tải sơ đồ bàn', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchTables();
+  const loadTables = useCallback(async (signal: AbortSignal) => {
+    const response = await catalogApi.get<DiningTable[]>('/tables', {
+      signal,
+      timeout: 8_000,
+      params: {
+        status: selectedStatus === 'ALL' ? undefined : selectedStatus,
+        area: selectedArea === 'ALL' ? undefined : selectedArea,
+        minCapacity: minCapacity || undefined,
+      },
+    });
+    if (!Array.isArray(response.data)) throw new Error('Sơ đồ bàn ăn không hợp lệ.');
+    return response.data;
   }, [selectedArea, selectedStatus, minCapacity]);
+  const { data: tables = [], loading, error, reload } = useRealtimeData(loadTables, TABLES_TOPICS);
 
   const areas = ['ALL', 'Tầng 1', 'Tầng 2', 'Phòng VIP'];
 
@@ -159,6 +146,11 @@ export const TableLookupPage: React.FC = () => {
         {loading ? (
           <div className="text-center py-20 text-sm font-semibold text-[#8c6d60]">
             Đang tải sơ đồ bàn ăn...
+          </div>
+        ) : error ? (
+          <div className="py-12 text-center text-sm text-[#6d492f]" role="alert">
+            Không thể tải sơ đồ bàn ăn.
+            <button type="button" onClick={reload} className="ml-2 font-semibold underline">Thử lại</button>
           </div>
         ) : tables.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-[#d7bda0] p-8 space-y-2">

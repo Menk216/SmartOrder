@@ -1,5 +1,7 @@
 package com.restaurant.booking.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.restaurant.booking.client.CatalogTableClient;
 import com.restaurant.booking.dto.OrderDto;
 import com.restaurant.booking.entity.OrderStatus;
@@ -39,6 +41,9 @@ class StaffOrderServiceTest {
 
     @Mock
     private EmailNotificationService emailNotificationService;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private BookingOrderService bookingOrderService;

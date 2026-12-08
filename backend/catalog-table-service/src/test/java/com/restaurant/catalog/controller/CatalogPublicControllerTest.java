@@ -6,26 +6,45 @@ import com.restaurant.catalog.entity.MenuItemStatus;
 import com.restaurant.catalog.entity.TableStatus;
 import com.restaurant.catalog.repository.DiningTableRepository;
 import com.restaurant.catalog.repository.MenuItemRepository;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class CatalogPublicControllerTest {
+    private static final String INTERNAL_SECRET = UUID.randomUUID().toString();
+
+    @DynamicPropertySource
+    static void configureInternalSecret(DynamicPropertyRegistry registry) {
+        registry.add("INTERNAL_JWT_SECRET", () -> INTERNAL_SECRET);
+    }
+
+    @Value("${jwt.secret}")
+    private String userSecret;
 
     @Autowired
     private MockMvc mockMvc;
@@ -97,6 +116,37 @@ class CatalogPublicControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
                 .andExpect(jsonPath("$[0].tableNumber", is("T10")));
+    }
+
+    @Test
+    @DisplayName("Chỉ Booking được thay đổi trạng thái bàn qua endpoint nội bộ")
+    void testInternalTableStatusAuthorization() throws Exception {
+        String endpoint = "/api/v1/internal/tables/" + savedTableId + "/status";
+        String body = "{\"status\":\"OCCUPIED\"}";
+        String customerToken = token("CUSTOMER", userSecret);
+        String internalToken = token("INTERNAL_BOOKING", INTERNAL_SECRET);
+        mockMvc.perform(patch(endpoint).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch(endpoint).contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/v1/staff/tables/" + savedTableId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("Authorization", "Bearer " + internalToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch(endpoint).contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("Authorization", "Bearer " + internalToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("OCCUPIED")));
+    }
+
+    private String token(String role, String secret) {
+        return Jwts.builder()
+                .subject("test-user")
+                .claim("role", role)
+                .expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)))
+                .compact();
     }
 
     @Test

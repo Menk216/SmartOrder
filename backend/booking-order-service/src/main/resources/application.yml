@@ -5,6 +5,11 @@ spring:
   application:
     name: booking-order-service
 
+  rabbitmq:
+    addresses: ${CLOUDAMQP_URL:}
+    connection-timeout: 2s
+    channel-rpc-timeout: 3s
+
   datasource:
     url: ${DB_URL:jdbc:h2:mem:booking_db;DB_CLOSE_DELAY=-1;MODE=MySQL}
     username: ${DB_USERNAME:sa}
@@ -54,6 +59,13 @@ restaurant:
     address: "${RESTAURANT_ADDRESS:Đại lộ Hùng Vương, Phan Thiết}"
     hotline: "${RESTAURANT_HOTLINE:0843 093 999}"
     opening-hours: "${RESTAURANT_OPENING_HOURS:10:00 - 22:00}"
+
+realtime:
+  enabled: ${REALTIME_ENABLED:false}
+  allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  stomp-host: ${RABBITMQ_STOMP_HOST:}
+  stomp-port: ${RABBITMQ_STOMP_PORT:61613}
+  stomp-ssl: ${RABBITMQ_STOMP_SSL:false}
 
 logging:
   level:

@@ -63,6 +63,10 @@ export default defineConfig({
       },
 
       // Service 3: Booking & Order Service (Port 8083)
+      '/api/v1/realtime': {
+        target: 'http://localhost:8083',
+        ws: true,
+      },
       '/api/v1/orders': {
         target: 'http://localhost:8083',
         changeOrigin: true,

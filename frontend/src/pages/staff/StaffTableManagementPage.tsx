@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { isAxiosError } from 'axios';
 import { 
   LayoutGrid, 
   RotateCw, 
@@ -12,75 +13,51 @@ import {
   X
 } from 'lucide-react';
 import { catalogApi, bookingApi } from '../../api/client';
+import { isRealtimeAccessError, STAFF_TABLES_TOPICS, useRealtimeData } from '../../api/useRealtimeData';
 import { DiningTable, TableStatus, ReservationOrder } from '../../types';
 import { StaffSidebar } from '../../components/layout/StaffSidebar';
+import { RealtimeStatus } from '../../components/common/RealtimeStatus';
+import { useAuthStore } from '../../store/useAuthStore';
 import { getRestaurantDate, RESTAURANT_TIME_ZONE } from '../../utils/reservationTime';
 
+const loadFloorPlan = async (signal: AbortSignal) => {
+  const config = { signal, timeout: 8_000 };
+  const [tables, orders] = await Promise.all([
+    catalogApi.get<DiningTable[]>('/tables', config),
+    bookingApi.get<ReservationOrder[]>('/staff/orders', config).catch((error: unknown) => {
+      if (isRealtimeAccessError(error)) throw error;
+      return null;
+    }),
+  ]);
+  if (!Array.isArray(tables.data)) throw new Error('Sơ đồ bàn ăn không hợp lệ.');
+  return { tables: tables.data, orders: Array.isArray(orders?.data) ? orders.data : undefined };
+};
+
 export const StaffTableManagementPage: React.FC = () => {
-  const [tables, setTables] = useState<DiningTable[]>([]);
-  const [orders, setOrders] = useState<ReservationOrder[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [selectedArea, setSelectedArea] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
-  const [selectedTable, setSelectedTable] = useState<DiningTable | null>(null);
+  const [selectedTableId, setSelectedTableId] = useState<number | null>(null);
   const [updatingTableId, setUpdatingTableId] = useState<number | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const fetchData = async (showLoadingSpinner = true) => {
-    if (showLoadingSpinner) {
-      setLoading(true);
-    } else {
-      setRefreshing(true);
-    }
-    setError(null);
-
-    try {
-      // 1. Tải danh sách toàn bộ bàn ăn
-      const tablesRes = await catalogApi.get<DiningTable[]>('/tables');
-      setTables(Array.isArray(tablesRes.data) ? tablesRes.data : []);
-
-      // 2. Tải danh sách đơn đặt của nhân viên để map thông tin khách theo bàn
-      try {
-        const ordersRes = await bookingApi.get<ReservationOrder[]>('/staff/orders');
-        setOrders(Array.isArray(ordersRes.data) ? ordersRes.data : []);
-      } catch (orderErr) {
-        console.warn('Không thể lấy đơn hàng từ booking service:', orderErr);
-        setOrders([]);
-      }
-    } catch (err: any) {
-      console.error('Lỗi khi tải dữ liệu bàn ăn:', err);
-      setTables([]);
-      setError(err.response?.data?.message || 'Không thể tải sơ đồ bàn ăn. Vui lòng kiểm tra Catalog Service (Port 8082).');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-
-  useEffect(() => {
-    fetchData(true);
-  }, []);
+  const token = useAuthStore((state) => state.token);
+  const { data, error, loading, refreshing, live, accessDenied, refresh, reload } =
+    useRealtimeData(loadFloorPlan, STAFF_TABLES_TOPICS, token);
+  const tables = data?.tables;
+  const orders = data?.orders;
+  const selectedTable = tables?.find((table) => table.id === selectedTableId);
+  const loadError = isAxiosError<{ message?: string }>(error) && error.response?.data?.message;
 
   // Cập nhật trạng thái bàn
   const handleUpdateTableStatus = async (tableId: number, newStatus: TableStatus) => {
     setUpdatingTableId(tableId);
     setSuccessMessage(null);
     try {
-      const res = await catalogApi.patch<DiningTable>(`/staff/tables/${tableId}/status`, {
+      await catalogApi.patch<DiningTable>(`/staff/tables/${tableId}/status`, {
         status: newStatus,
       });
 
-      // Cập nhật state cục bộ
-      setTables((prev) =>
-        prev.map((t) => (t.id === tableId ? { ...t, status: res.data.status } : t))
-      );
-      if (selectedTable && selectedTable.id === tableId) {
-        setSelectedTable({ ...selectedTable, status: res.data.status });
-      }
-
+      await refresh();
       setSuccessMessage(`Đã cập nhật trạng thái bàn sang ${newStatus}`);
     } catch (err: any) {
       console.error('Lỗi khi cập nhật trạng thái bàn:', err);
@@ -205,10 +182,11 @@ export const StaffTableManagementPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            {!accessDenied && <RealtimeStatus live={live} />}
             <button
-              onClick={() => fetchData(false)}
-              disabled={refreshing}
+              onClick={refresh}
+              disabled={refreshing || accessDenied}
               className="flex items-center gap-2 px-4 py-2.5 bg-[#f3ece3] hover:bg-[#e8dcce] text-[#6d492f] text-xs font-bold rounded-xl border border-[#d7bda0]/70 transition shadow-sm"
               title="Làm mới trạng thái bàn"
             >
@@ -325,21 +303,26 @@ export const StaffTableManagementPage: React.FC = () => {
           </div>
         )}
 
-        {error && !loading && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 p-6 rounded-2xl text-center space-y-2">
+        {(Boolean(error) || accessDenied) && !loading && (
+          <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 p-6 rounded-2xl text-center space-y-2">
             <AlertCircle className="w-6 h-6 text-rose-600 mx-auto" />
-            <p className="text-xs font-bold">{error}</p>
-            <button
-              onClick={() => fetchData(true)}
-              className="text-xs text-rose-700 underline font-semibold mt-1"
-            >
-              Thử tải lại dữ liệu
-            </button>
+            <p className="text-xs font-bold">{accessDenied
+              ? 'Phiên đăng nhập hết hạn hoặc không còn quyền truy cập. Vui lòng đăng nhập lại.'
+              : loadError || 'Không thể cập nhật sơ đồ bàn ăn.'}</p>
+            {!accessDenied && (
+              <button onClick={reload} className="text-xs text-rose-700 underline font-semibold mt-1">
+                Thử tải lại dữ liệu
+              </button>
+            )}
           </div>
         )}
 
+        {data && !orders && (
+          <p role="status" className="text-sm text-amber-900">Tạm thời chưa tải được đơn đang phục vụ tại bàn.</p>
+        )}
+
         {/* Lưới hiển thị Sơ Đồ Bàn */}
-        {!loading && !error && (
+        {!loading && tables && (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {filteredTables.map((table) => {
               const color = getStatusColor(table.status);
@@ -350,7 +333,7 @@ export const StaffTableManagementPage: React.FC = () => {
               return (
                 <div
                   key={table.id}
-                  onClick={() => setSelectedTable(table)}
+                  onClick={() => setSelectedTableId(table.id)}
                   className={`rounded-2xl border p-5 cursor-pointer transition-all duration-200 relative flex flex-col justify-between shadow-sm hover:shadow-md ${color.cardBg}`}
                 >
                   {/* Góc trên: Mã bàn và Trạng thái */}
@@ -464,7 +447,7 @@ export const StaffTableManagementPage: React.FC = () => {
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
             <div 
               className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity animate-fadeIn" 
-              onClick={() => setSelectedTable(null)}
+              onClick={() => setSelectedTableId(null)}
               aria-hidden="true"
             />
             <div className="relative z-10 bg-white rounded-3xl max-w-md w-full border border-[#e8dbce] shadow-2xl p-6 space-y-5 my-auto animate-fadeIn">
@@ -482,7 +465,7 @@ export const StaffTableManagementPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedTable(null)}
+                  onClick={() => setSelectedTableId(null)}
                   className="p-1 rounded-lg hover:bg-stone-100 transition"
                   aria-label="Đóng hộp thoại"
                 >
@@ -576,7 +559,7 @@ export const StaffTableManagementPage: React.FC = () => {
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedTable(null)}
+                onClick={() => setSelectedTableId(null)}
                   className="w-full py-2.5 bg-[#f3ece3] hover:bg-[#e8dcce] text-[#6d492f] text-xs font-bold rounded-xl transition"
                 >
                   Đóng Hộp Thoại

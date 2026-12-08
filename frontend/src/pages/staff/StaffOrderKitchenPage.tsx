@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
+import { isAxiosError } from 'axios';
 import { 
   ChefHat, 
   RotateCw, 
@@ -13,23 +14,35 @@ import {
   FileText,
   CreditCard
 } from 'lucide-react';
-import { catalogApi, bookingApi } from '../../api/client';
+import { bookingApi } from '../../api/client';
+import { ORDERS_TOPICS, useRealtimeData } from '../../api/useRealtimeData';
+import { useAuthStore } from '../../store/useAuthStore';
 import { ReservationOrder, OrderStatus } from '../../types';
 import { StaffSidebar } from '../../components/layout/StaffSidebar';
 import { InvoicePreviewModal } from '../../components/common/InvoicePreviewModal';
+import { RealtimeStatus } from '../../components/common/RealtimeStatus';
 import { RESTAURANT_TIME_ZONE } from '../../utils/reservationTime';
 
 export const StaffOrderKitchenPage: React.FC = () => {
-  const [orders, setOrders] = useState<ReservationOrder[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<ReservationOrder | null>(null);
   const [vnpayLoadingId, setVnpayLoadingId] = useState<number | null>(null);
+  const token = useAuthStore((state) => state.token);
+  const loadOrders = useCallback(async (signal: AbortSignal) => {
+    const response = await bookingApi.get<ReservationOrder[]>('/staff/orders', {
+      params: selectedStatus === 'ALL' ? undefined : { status: selectedStatus },
+      signal,
+      timeout: 8_000,
+    });
+    if (!Array.isArray(response.data)) throw new Error('Danh sách đơn món không hợp lệ.');
+    return response.data;
+  }, [selectedStatus]);
+  const { data: orders, error, loading, refreshing, live, accessDenied, refresh, reload } =
+    useRealtimeData(loadOrders, ORDERS_TOPICS, token);
+  const loadError = isAxiosError<{ message?: string }>(error) && error.response?.data?.message;
 
   const handleStaffCreateVnPayUrl = async (order: ReservationOrder) => {
     setVnpayLoadingId(order.id);
@@ -51,37 +64,8 @@ export const StaffOrderKitchenPage: React.FC = () => {
     }
   };
 
-  const fetchOrders = async (showLoadingSpinner = true) => {
-    if (showLoadingSpinner) {
-      setLoading(true);
-    } else {
-      setRefreshing(true);
-    }
-    setError(null);
-
-    try {
-      const url = selectedStatus === 'ALL' 
-        ? '/staff/orders' 
-        : `/staff/orders?status=${selectedStatus}`;
-      const res = await bookingApi.get<ReservationOrder[]>(url);
-      setOrders(Array.isArray(res.data) ? res.data : []);
-    } catch (err: any) {
-      console.error('Lỗi khi tải danh sách đơn hàng:', err);
-      setOrders([]);
-      setError(err.response?.data?.message || 'Không thể tải danh sách đơn món. Vui lòng kiểm tra Booking Service (Port 8083).');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchOrders(true);
-  }, [selectedStatus]);
-
   // Cập nhật trạng thái đơn hàng
   const handleUpdateStatus = async (orderId: number, newStatus: OrderStatus) => {
-    const targetOrder = orders.find((o) => o.id === orderId);
     setActionLoadingId(orderId);
     setSuccessMessage(null);
     try {
@@ -89,33 +73,11 @@ export const StaffOrderKitchenPage: React.FC = () => {
         status: newStatus,
       });
 
-      // Đồng bộ trạng thái bàn sang Catalog Service nếu cần
-      if (targetOrder?.tableId) {
-        try {
-          if (newStatus === 'COMPLETED' || newStatus === 'CANCELLED') {
-            await catalogApi.patch(`/staff/tables/${targetOrder.tableId}/status`, {
-              status: 'AVAILABLE',
-            });
-          } else if (newStatus === 'CONFIRMED' || newStatus === 'PREPARING' || newStatus === 'SERVED') {
-            await catalogApi.patch(`/staff/tables/${targetOrder.tableId}/status`, {
-              status: 'OCCUPIED',
-            });
-          }
-        } catch (tableErr) {
-          console.warn('Đồng bộ trạng thái bàn từ frontend:', tableErr);
-        }
-      }
-
-      if (newStatus === 'COMPLETED') {
-        if (res.data?.tableStatusUpdated === false) {
-          setSuccessMessage('Đã hoàn tất đơn hàng. Lưu ý: Bàn chưa được giải phóng tự động, vui lòng kiểm tra trên Sơ đồ bàn.');
-        } else {
-          setSuccessMessage('Đã hoàn tất đơn hàng và giải phóng bàn thành công!');
-        }
-      } else {
-        setSuccessMessage(`Đã cập nhật trạng thái đơn sang ${newStatus}`);
-      }
-      await fetchOrders(false);
+      const label = getStatusBadge(newStatus).label.toLowerCase();
+      setSuccessMessage(res.data?.tableStatusUpdated === false
+        ? `Đơn đã chuyển sang ${label}. Vui lòng kiểm tra trạng thái bàn trên Sơ đồ bàn.`
+        : `Đơn đã chuyển sang ${label}.`);
+      await refresh();
     } catch (err: any) {
       console.error('Lỗi khi cập nhật trạng thái đơn:', err);
       alert(err.response?.data?.message || 'Không thể cập nhật trạng thái đơn.');
@@ -130,29 +92,17 @@ export const StaffOrderKitchenPage: React.FC = () => {
     if (!window.confirm('Xác nhận thu tiền mặt tại quầy và hoàn tất đơn này?')) {
       return;
     }
-    const targetOrder = orders.find((o) => o.id === orderId);
     setActionLoadingId(orderId);
     setSuccessMessage(null);
     try {
       const res = await bookingApi.post<ReservationOrder>(`/staff/orders/${orderId}/pay-cash`);
 
-      // Đồng bộ trực tiếp sang Catalog Service để đảm bảo bàn chuyển sang AVAILABLE
-      if (targetOrder?.tableId) {
-        try {
-          await catalogApi.patch(`/staff/tables/${targetOrder.tableId}/status`, {
-            status: 'AVAILABLE',
-          });
-        } catch (tableErr) {
-          console.warn('Đồng bộ trạng thái bàn từ frontend:', tableErr);
-        }
-      }
-
       if (res.data?.tableStatusUpdated === false) {
         setSuccessMessage('Xác nhận thanh toán tiền mặt thành công! Lưu ý: Bàn chưa thể giải phóng tự động, vui lòng kiểm tra Sơ đồ bàn.');
       } else {
-        setSuccessMessage('Xác nhận thanh toán tiền mặt thành công! Đã giải phóng bàn.');
+        setSuccessMessage('Đã xác nhận thanh toán tiền mặt và hoàn tất đơn.');
       }
-      await fetchOrders(false);
+      await refresh();
     } catch (err: any) {
       console.error('Lỗi khi thu tiền mặt:', err);
       alert(err.response?.data?.message || 'Không thể hoàn tất thanh toán tiền mặt.');
@@ -252,10 +202,11 @@ export const StaffOrderKitchenPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            {!accessDenied && <RealtimeStatus live={live} />}
             <button
-              onClick={() => fetchOrders(false)}
-              disabled={refreshing}
+              onClick={refresh}
+              disabled={refreshing || accessDenied}
               className="flex items-center gap-2 px-4 py-2.5 bg-[#f3ece3] hover:bg-[#e8dcce] text-[#6d492f] text-xs font-bold rounded-xl border border-[#d7bda0]/70 transition shadow-sm"
               title="Làm mới danh sách đơn"
             >
@@ -324,21 +275,22 @@ export const StaffOrderKitchenPage: React.FC = () => {
           </div>
         )}
 
-        {error && !loading && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 p-6 rounded-2xl text-center space-y-2">
+        {(Boolean(error) || accessDenied) && !loading && (
+          <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-800 p-6 rounded-2xl text-center space-y-2">
             <AlertCircle className="w-6 h-6 text-rose-600 mx-auto" />
-            <p className="text-xs font-bold">{error}</p>
-            <button
-              onClick={() => fetchOrders(true)}
-              className="text-xs text-rose-700 underline font-semibold mt-1"
-            >
-              Bấm để thử lại
-            </button>
+            <p className="text-xs font-bold">{accessDenied
+              ? 'Phiên đăng nhập hết hạn hoặc không còn quyền truy cập. Vui lòng đăng nhập lại.'
+              : loadError || 'Không thể cập nhật danh sách đơn món.'}</p>
+            {!accessDenied && (
+              <button onClick={reload} className="text-xs text-rose-700 underline font-semibold mt-1">
+                Bấm để thử lại
+              </button>
+            )}
           </div>
         )}
 
         {/* Danh sách đơn hàng */}
-        {!loading && !error && filteredOrders.length === 0 && (
+        {!loading && orders && filteredOrders.length === 0 && (
           <div className="bg-white p-12 rounded-2xl border border-[#e8dbce] text-center space-y-3">
             <div className="w-12 h-12 rounded-full bg-[#f3ece3] text-[#6d492f] flex items-center justify-center mx-auto">
               <FileText className="w-6 h-6 text-[#b84a28]" />
@@ -352,7 +304,7 @@ export const StaffOrderKitchenPage: React.FC = () => {
           </div>
         )}
 
-        {!loading && !error && filteredOrders.length > 0 && (
+        {!loading && filteredOrders.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {filteredOrders.map((order) => {
               const badge = getStatusBadge(order.status);
@@ -609,7 +561,7 @@ export const StaffOrderKitchenPage: React.FC = () => {
 
       {/* Modal xem trước và tải hóa đơn PDF */}
       <InvoicePreviewModal
-        isOpen={selectedInvoiceOrder !== null}
+        isOpen={!accessDenied && selectedInvoiceOrder !== null}
         onClose={() => setSelectedInvoiceOrder(null)}
         orderId={selectedInvoiceOrder?.id || null}
         orderCode={selectedInvoiceOrder?.orderCode || ''}

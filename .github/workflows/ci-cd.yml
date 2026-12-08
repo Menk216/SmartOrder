@@ -69,22 +69,19 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: "3. Deploy Service 1 (Auth & User Service)"
+      - name: "3. Deploy microservices"
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |
-          echo "Deploying backend subtree to bepviet-auth-service..."
-          git subtree push --prefix backend https://_:${{ secrets.HEROKU_API_KEY }}@git.heroku.com/bepviet-auth-service.git main
+          set -euo pipefail
+          git config --local credential.https://git.heroku.com.helper '!f() { if [ "$1" = get ]; then printf "username=_\npassword=%s\n" "$HEROKU_API_KEY"; fi; }; f'
+          # Booking phải phát JWT nội bộ trước khi Catalog bắt đầu yêu cầu token này.
+          for app in bepviet-auth-service bepviet-booking-service bepviet-catalog-service; do
+            echo "Deploying backend subtree to $app..."
+            git subtree push --prefix backend "https://git.heroku.com/$app.git" main
+          done
 
-      - name: "4. Deploy Service 2 (Catalog & Table Service)"
-        run: |
-          echo "Deploying backend subtree to bepviet-catalog-service..."
-          git subtree push --prefix backend https://_:${{ secrets.HEROKU_API_KEY }}@git.heroku.com/bepviet-catalog-service.git main
-
-      - name: "5. Deploy Service 3 (Booking & Order Service)"
-        run: |
-          echo "Deploying backend subtree to bepviet-booking-service..."
-          git subtree push --prefix backend https://_:${{ secrets.HEROKU_API_KEY }}@git.heroku.com/bepviet-booking-service.git main
-
-      - name: "6. Deployment Summary"
+      - name: "4. Deployment Summary"
         run: |
           echo "=========================================================="
           echo "ALL 3 BACKEND MICROSERVICES SUCCESSFULLY DEPLOYED TO CLOUD"

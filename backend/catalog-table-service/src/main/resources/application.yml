@@ -5,6 +5,11 @@ spring:
   application:
     name: catalog-table-service
 
+  rabbitmq:
+    addresses: ${CLOUDAMQP_URL:}
+    connection-timeout: 2s
+    channel-rpc-timeout: 3s
+
   datasource:
     url: ${DB_URL:jdbc:h2:mem:catalog_db;DB_CLOSE_DELAY=-1;MODE=MySQL}
     username: ${DB_USERNAME:sa}
@@ -39,6 +44,9 @@ gemini:
 
 app:
   frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+
+realtime:
+  enabled: ${REALTIME_ENABLED:false}
 
 logging:
   level:
