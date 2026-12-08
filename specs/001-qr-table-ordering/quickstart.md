@@ -118,7 +118,31 @@ Khi dùng CloudAMQP trên Heroku, gắn cùng một add-on RabbitMQ vào Catalog
 
 Booking dùng JWT nội bộ có thời hạn 2 phút để cập nhật trạng thái bàn qua Catalog. Khi triển khai, dùng một `JWT_SECRET` ngẫu nhiên cho cả ba dịch vụ và đặt thêm một `INTERNAL_JWT_SECRET` riêng cho Catalog và Booking. Mỗi khóa phải có tối thiểu 32 byte. Khi phát triển cục bộ, hai loại JWT có thể dùng chung khóa `JWT_SECRET`.
 
-RabbitMQ chuyển tiếp thông báo sau khi lưu thành công. Kênh `/topic/smartorder.tables.changed` dùng mã đăng ký `tables` và phục vụ cả sơ đồ công khai. Kênh `/topic/smartorder.orders.changed` dùng mã đăng ký `orders` và chỉ cho `STAFF` và `ADMIN` có JWT hợp lệ trong header `Authorization` của STOMP `CONNECT`. Thông báo chỉ yêu cầu trình duyệt đọc lại dữ liệu qua REST. Hai màn hình nhân viên cho biết đang nhận cập nhật trực tiếp hay đồng bộ định kỳ. Khi mất WebSocket, màn hình đang hiển thị đọc lại dữ liệu mỗi 15 giây và đồng bộ ngay khi đăng ký lại thành công. Khi kết nối ổn định, màn hình vẫn đối chiếu với REST mỗi phút để phục hồi nếu bỏ lỡ tín hiệu.
+Khi bật `REALTIME_ENABLED`, Booking và Catalog ghi thông báo vào bảng `realtime_outbox` trong cùng giao dịch với thay đổi nghiệp vụ. Mỗi dịch vụ khởi tạo bảng và chỉ mục trong cơ sở dữ liệu riêng khi khởi động. Dùng MySQL hoặc TiDB với dữ liệu bền vững khi triển khai. Nếu môi trường đặt `spring.sql.init.mode=never`, áp dụng [tệp tạo bảng](../../backend/realtime-outbox/src/main/resources/realtime-outbox-schema.sql) vào cả hai cơ sở dữ liệu trước khi khởi động phiên bản mới.
+
+Tiến trình gửi đọc các bản ghi đã commit, giữ chỗ có thời hạn và xóa bản ghi sau khi RabbitMQ xác nhận. Bản ghi được lấy lại khi tiến trình ngừng giữa chừng và thời hạn giữ chỗ kết thúc. Sự cố sau khi RabbitMQ xác nhận có thể dẫn đến gửi lại cùng ID. Khi gửi lỗi, thời gian chờ bắt đầu từ 2 giây, tăng gấp đôi và tối đa 5 phút. Sau 12 lỗi, sự kiện chuyển sang trạng thái `DEAD` và được giữ lại để xử lý. Các giá trị có thể cấu hình qua `realtime.outbox.max-attempts`, `realtime.outbox.initial-retry-delay`, `realtime.outbox.max-retry-delay`, `realtime.outbox.confirm-timeout`, `realtime.outbox.lease-duration`, `realtime.outbox.batch-size` và `realtime.outbox.poll-interval` trong cấu hình Spring Boot.
+
+Kênh `/topic/smartorder.tables.changed` dùng mã đăng ký `tables` và phục vụ cả sơ đồ công khai. Kênh `/topic/smartorder.orders.changed` dùng mã đăng ký `orders` và chỉ cho `STAFF` và `ADMIN` có JWT hợp lệ trong header `Authorization` của STOMP `CONNECT`. Xác nhận của RabbitMQ kết thúc việc gửi tới exchange. Trình duyệt đang đăng ký dùng thông báo `changed` để đọc lại dữ liệu qua REST, nên tín hiệu trùng vẫn an toàn. Khi không có trình duyệt đăng ký, RabbitMQ vẫn có thể xác nhận sự kiện tại exchange. Khi mất WebSocket, màn hình đang hiển thị đọc lại dữ liệu mỗi 15 giây và đồng bộ ngay khi đăng ký lại thành công. Khi kết nối ổn định, màn hình đối chiếu với REST mỗi phút.
+
+### Tra cứu và phát lại sự kiện lỗi
+
+Truy vấn trong cơ sở dữ liệu Booking đối với thông báo đơn món hoặc trong cơ sở dữ liệu Catalog đối với thông báo sơ đồ bàn. Các cột thời gian dùng mili giây Unix UTC.
+
+```sql
+SELECT id, routing_key, failures, created_at, failed_at, last_error
+FROM realtime_outbox
+WHERE status = 'DEAD'
+ORDER BY failed_at, id;
+```
+
+Sau khi khắc phục lỗi broker hoặc kết nối, đặt `@outbox_id` thành ID lấy từ truy vấn trên và chạy lệnh sau. Tiến trình gửi sẽ lấy lại bản ghi với cùng ID và bộ đếm gửi lỗi mới.
+
+```sql
+UPDATE realtime_outbox
+SET status = 'PENDING', available_at = 0, failures = 0,
+    claim_token = NULL, failed_at = NULL, last_error = NULL
+WHERE id = @outbox_id AND status = 'DEAD';
+```
 
 ---
 

@@ -12,7 +12,7 @@ jobs:
   # ==============================================================================
   verify:
     name: "Automated Verification (Quality Gate)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: "1. Checkout full repository history"
@@ -26,11 +26,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: "3. Set up Node.js 20 LTS"
+      - name: "3. Set up Node.js 24 LTS"
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
 
       - name: "4. Cache Maven dependencies"
         uses: actions/cache@v4
@@ -40,13 +43,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: "5. Grant execute permission for Maven Wrapper"
-        run: chmod +x backend/mvnw
+      - name: "5. Install locked Monorepo and Frontend dependencies"
+        run: |
+          npm ci
+          npm ci --prefix frontend
 
-      - name: "6. Install Monorepo and Frontend dependencies"
-        run: npm run install:all
-
-      - name: "7. Execute Automated Quality Gate (npm run verify)"
+      - name: "6. Execute Automated Quality Gate (npm run verify)"
+        env:
+          SMARTORDER_USE_SYSTEM_MAVEN: 'true'
         run: npm run verify
 
   # ==============================================================================

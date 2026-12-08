@@ -3,12 +3,14 @@ FROM maven:3.9-eclipse-temurin-17 AS builder
 WORKDIR /build
 
 COPY pom.xml .
+COPY realtime-outbox/pom.xml realtime-outbox/
 COPY service-registry/pom.xml service-registry/
 COPY api-gateway/pom.xml api-gateway/
 COPY auth-user-service/pom.xml auth-user-service/
 COPY catalog-table-service/pom.xml catalog-table-service/
 COPY booking-order-service/pom.xml booking-order-service/
 
+COPY realtime-outbox/src realtime-outbox/src
 COPY booking-order-service/src booking-order-service/src
 RUN mvn clean package -pl booking-order-service -am -DskipTests
 

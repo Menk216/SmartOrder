@@ -12,8 +12,8 @@
     "start:registry": "node scripts/run-backend-mvn.js spring-boot:run -pl service-registry",
     "start:gateway": "node scripts/run-backend-mvn.js spring-boot:run -pl api-gateway",
     "start:auth": "node scripts/run-backend-mvn.js spring-boot:run -pl auth-user-service",
-    "start:catalog": "node scripts/run-backend-mvn.js spring-boot:run -pl catalog-table-service",
-    "start:booking": "node scripts/run-backend-mvn.js spring-boot:run -pl booking-order-service",
+    "start:catalog": "node scripts/run-backend-mvn.js spring-boot:run -pl catalog-table-service -am -Drealtime-outbox.build-directory=target/catalog-dev",
+    "start:booking": "node scripts/run-backend-mvn.js spring-boot:run -pl booking-order-service -am -Drealtime-outbox.build-directory=target/booking-dev",
     "start:frontend": "npm --prefix frontend run dev",
 
     "verify": "npm run verify:backend && npm run verify:frontend",

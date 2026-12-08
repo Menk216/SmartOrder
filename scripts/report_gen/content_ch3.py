@@ -3,7 +3,7 @@ from docx.shared import Inches, Pt, RGBColor, Cm
 from report_gen.styles import (
     add_heading_1, add_heading_2, add_heading_3,
     add_body_p, add_bullet_p, add_caption_table, add_table_data,
-    COLOR_BLACK
+    soften_long_tokens, COLOR_BLACK
 )
 
 def build_chapter_3(doc):
@@ -25,7 +25,7 @@ def build_chapter_3(doc):
             "1",
             "Đinh Phúc Thịnh\n(Nhóm trưởng)",
             "3122560072",
-            "- Spring Boot 3 (booking-order-service, api-gateway, service-registry & Real-time STOMP): Thiết kế kiến trúc Microservices; Xây dựng Netflix Eureka Service Registry (:8761, ServiceRegistryApplication) và nâng cấp định tuyến động lb:// + Resilience4j Circuit Breaker tại API Gateway (:8080: ApiGatewayApplication, GatewayFallbackController, JwtAuthenticationGatewayFilter, ResilientRedisRateLimiter & ClientRateLimitKeyResolver, InternalPathBlockFilter, GatewayRequestLoggingFilter, GatewayGlobalErrorHandler); Hiện thực Entity/Repository (ReservationOrder, OrderItem, TableReservationLock khóa chống trùng bàn); Xây dựng BookingOrderController, StaffOrderController, PaymentController, BookingOrderService; Giao tiếp liên dịch vụ qua CatalogTableClient (@LoadBalanced RestClient, JWT nội bộ 2 phút từ InternalTokenProvider, Circuit Breaker catalogService & CatalogServiceUnavailableException); Xây dựng WebSocket STOMP Relay qua RabbitMQ (RealtimeWebSocketConfig, RealtimeStompAccess, OrdersPublisher); Hiện thực VnPayService (HMAC-SHA512 & IPN); 14 bộ JUnit 5 Test (ServiceRegistryApplicationTest, CatalogTableClientResilienceTest, ApiGatewayApplicationTest, GatewayJwtServiceTest, ClientRateLimitKeyResolverTest, ResilientRedisRateLimiterTest, RealtimeStompAccessTest, BookingOrderServiceTest, VnPayServiceTest, StaffOrderControllerTest, BookingCustomerControllerTest, PaymentControllerTest, StaffOrderServiceTest, InternalTokenProviderTest).\n- Frontend React 19: BookingAndOrderPage, QrTableOrderPage, StaffOrderKitchenPage (đồng bộ KDS real-time qua useRealtimeData), VnPayReturnPage, CartDrawer, useCartStore.",
+            "- Spring Boot 3 (booking-order-service, api-gateway, service-registry, realtime-outbox & Real-time STOMP): Thiết kế kiến trúc Microservices; Xây dựng Netflix Eureka Service Registry (:8761, ServiceRegistryApplication) và nâng cấp định tuyến động lb:// + Resilience4j Circuit Breaker tại API Gateway (:8080: ApiGatewayApplication, GatewayFallbackController, JwtAuthenticationGatewayFilter, ResilientRedisRateLimiter & ClientRateLimitKeyResolver, InternalPathBlockFilter, GatewayRequestLoggingFilter, GatewayGlobalErrorHandler); Hiện thực Entity/Repository (ReservationOrder, OrderItem, TableReservationLock khóa chống trùng bàn); Xây dựng BookingOrderController, StaffOrderController, PaymentController, BookingOrderService; Giao tiếp liên dịch vụ qua CatalogTableClient (@LoadBalanced RestClient, JWT nội bộ 2 phút từ InternalTokenProvider, Circuit Breaker catalogService & CatalogServiceUnavailableException); Xây dựng WebSocket STOMP Relay qua RabbitMQ (RealtimeWebSocketConfig, RealtimeStompAccess, OrdersPublisher) và thư viện Transactional Outbox (realtime-outbox: OutboxWriter, OutboxStore, OutboxRelay, RabbitOutboxSender, OutboxProperties); Hiện thực VnPayService (HMAC-SHA512 & IPN); 17 bộ JUnit 5 Test (ServiceRegistryApplicationTest, CatalogTableClientResilienceTest, ApiGatewayApplicationTest, GatewayJwtServiceTest, ClientRateLimitKeyResolverTest, ResilientRedisRateLimiterTest, OutboxRelayTest, OutboxStoreTest, OutboxTransactionTest, RealtimeStompAccessTest, BookingOrderServiceTest, VnPayServiceTest, StaffOrderControllerTest, BookingCustomerControllerTest, PaymentControllerTest, StaffOrderServiceTest, InternalTokenProviderTest).\n- Frontend React 19: BookingAndOrderPage, QrTableOrderPage, StaffOrderKitchenPage (đồng bộ KDS real-time qua useRealtimeData), VnPayReturnPage, CartDrawer, useCartStore.",
             "33.3%"
         ],
         [
@@ -43,7 +43,7 @@ def build_chapter_3(doc):
             "33.3%"
         ]
     ]
-    add_table_data(doc, headers, data, [Cm(1.0), Cm(3.2), Cm(2.2), Cm(8.2), Cm(1.8)])
+    add_table_data(doc, headers, data, [Cm(1.0), Cm(2.6), Cm(2.2), Cm(8.9), Cm(1.3)], allow_row_split=True)
 
     # 3.2 ĐÁNH GIÁ KẾT QUẢ ĐẠT ĐƯỢC
     add_heading_2(doc, "3.2 ĐÁNH GIÁ KẾT QUẢ ĐẠT ĐƯỢC", "ch3_2")
@@ -51,9 +51,9 @@ def build_chapter_3(doc):
 
     add_bullet_p(doc, "Hệ thống được xây dựng chuẩn mực theo kiến trúc phân tán Microservices hoàn chỉnh gồm Netflix Eureka Service Registry (:8761) và Spring Cloud API Gateway (:8080) định tuyến động lb:// kèm Resilience4j Circuit Breaker điều phối 3 dịch vụ nghiệp vụ độc lập (Auth :8081, Catalog :8082, Booking :8083) theo chuẩn Database per Service (3 cụm cơ sở dữ liệu độc lập auth_db, catalog_db, booking_db trên TiDB Cloud Serverless SSL), kết hợp Redis Cache tăng tốc truy vấn thực đơn và RabbitMQ STOMP Broker bảo đảm cô lập dữ liệu và mở rộng linh hoạt.")
     add_bullet_p(doc, "Áp dụng đầy đủ và thành thạo các công nghệ nền tảng cốt lõi của hệ sinh thái Spring Framework: Spring Boot 3.4, Spring Data JPA / Hibernate, Spring Security 6, Spring Web RESTful API và Spring Mail.")
-    add_bullet_p(doc, "Hiện thực thành công trọn vẹn 9 phân hệ chức năng và kỹ thuật nâng cao: đồng bộ thời gian thực Bếp KDS và Sơ đồ bàn qua WebSocket (STOMP) + RabbitMQ, Service Discovery qua Eureka (:8761) cùng định tuyến động lb://, Resilience4j Circuit Breaker chịu lỗi tại biên lẫn gọi liên dịch vụ, xác thực JWT tại biên và giới hạn tần suất Redis Rate Limiting tại Spring Cloud API Gateway kết hợp Redis Menu Cache, đăng nhập Google OAuth2, xác thực JWT không trạng thái (kèm JWT nội bộ 2 phút giữa các service), thanh toán VNPAY HMAC-SHA512 + IPN, gửi mail Gmail SMTP, xuất hóa đơn PDF OpenPDF, sinh mã QR ZXing và Trợ lý AI Google Gemini.")
+    add_bullet_p(doc, "Hiện thực thành công trọn vẹn 9 phân hệ chức năng và kỹ thuật nâng cao: đồng bộ thời gian thực Bếp KDS và Sơ đồ bàn qua WebSocket (STOMP) + RabbitMQ kết hợp mẫu Transactional Outbox (realtime-outbox), Service Discovery qua Eureka (:8761) cùng định tuyến động lb://, Resilience4j Circuit Breaker chịu lỗi tại biên lẫn gọi liên dịch vụ, xác thực JWT tại biên và giới hạn tần suất Redis Rate Limiting tại Spring Cloud API Gateway kết hợp Redis Menu Cache, đăng nhập Google OAuth2, xác thực JWT không trạng thái (kèm JWT nội bộ 2 phút giữa các service), thanh toán VNPAY HMAC-SHA512 + IPN, gửi mail Gmail SMTP, xuất hóa đơn PDF OpenPDF, sinh mã QR ZXing và Trợ lý AI Google Gemini.")
     add_bullet_p(doc, "Giao diện người dùng Single Page Application React 19 hiện đại, thẩm mỹ, tải trang cực nhanh, tối ưu hóa trải nghiệm khách hàng với màn hình điều phối Bếp KDS và sơ đồ bàn ăn trực quan.")
-    add_bullet_p(doc, "Hỗ trợ đa dạng môi trường triển khai linh hoạt theo từng dịch vụ: 3 cơ sở dữ liệu H2 In-Memory cô lập khi kiểm thử (25 bộ JUnit 5 BE + 3 bộ Vitest FE), MySQL 8.0 tách 3 schema trong Docker Compose (9 containers) và triển khai tự động qua GitHub Actions lên máy chủ Oracle Cloud VM kết hợp 3 cụm TiDB Cloud Serverless (Tokyo SSL), Redis Cloud, CloudAMQP và Vercel Hosting.")
+    add_bullet_p(doc, "Hỗ trợ đa dạng môi trường triển khai linh hoạt theo từng dịch vụ: 3 cơ sở dữ liệu H2 In-Memory cô lập khi kiểm thử (28 bộ JUnit 5 BE + 3 bộ Vitest FE = 31 bộ test), MySQL 8.0 tách 3 schema trong Docker Compose (9 containers) và triển khai tự động qua GitHub Actions (deploy-oracle) lên máy chủ Oracle Cloud VM (hỗ trợ tùy chọn 3 cụm TiDB Cloud Serverless SSL).")
 
     # 3.3 HƯỚNG PHÁT TRIỂN
     add_heading_2(doc, "3.3 HƯỚNG PHÁT TRIỂN", "ch3_3")
@@ -70,7 +70,6 @@ def build_chapter_3(doc):
     add_bullet_p(doc, "Ứng dụng các thuật toán học máy (Machine Learning) và phân tích dữ liệu lớn để dự báo nhu cầu tiêu thụ món ăn theo thời tiết, ngày lễ, từ đó đưa ra khuyến nghị nhập nguyên liệu tự động cho bộ phận bếp nhằm giảm thiểu lãng phí thực phẩm.")
 
     # TÀI LIỆU THAM KHẢO
-    doc.add_page_break()
     add_heading_1(doc, "TÀI LIỆU THAM KHẢO", "references")
 
     refs = [
@@ -95,7 +94,7 @@ def build_chapter_3(doc):
         p_ref.paragraph_format.space_before = Pt(0)
         p_ref.paragraph_format.space_after = Pt(6)
         p_ref.paragraph_format.line_spacing = 1.25
-        r = p_ref.add_run(ref)
+        r = p_ref.add_run(soften_long_tokens(ref))
         r.font.name = "Times New Roman"
         r.font.size = Pt(11)
         r.font.color.rgb = COLOR_BLACK

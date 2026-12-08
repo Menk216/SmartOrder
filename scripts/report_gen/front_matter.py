@@ -135,7 +135,7 @@ def setup_cover_and_front_matter(doc, template_path=r'd:\SwitftRide\Bao_cao_Swif
     p_foot.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_foot.paragraph_format.space_before = Pt(12)
     p_foot.paragraph_format.space_after = Pt(0)
-    r_foot = p_foot.add_run("TP. HỒ CHÍ MINH, THÁNG 11 NĂM 2026")
+    r_foot = p_foot.add_run("TP. HỒ CHÍ MINH, THÁNG 12 NĂM 2026")
     r_foot.font.name = FONT_NAME
     r_foot.font.size = Pt(12)
     r_foot.bold = True
@@ -195,7 +195,7 @@ def setup_cover_and_front_matter(doc, template_path=r'd:\SwitftRide\Bao_cao_Swif
     p_sig.paragraph_format.space_after = Pt(0)
     p_sig.paragraph_format.line_spacing = 1.2
     r_sig = p_sig.add_run(
-        "TP. Hồ Chí Minh, ngày 24 tháng 11 năm 2026\n"
+        "TP. Hồ Chí Minh, ngày 08 tháng 12 năm 2026\n"
         "Nhóm sinh viên thực hiện\n\n\n\n\n"
         "Đinh Phúc Thịnh\n"
         "Trịnh Thế Mạnh\n"
@@ -260,9 +260,10 @@ def setup_cover_and_front_matter(doc, template_path=r'd:\SwitftRide\Bao_cao_Swif
     abbr_data = [
         ["AMQP", "Advanced Message Queuing Protocol", "Giao thức hàng đợi thông điệp bất đồng bộ kết nối Microservices với RabbitMQ"],
         ["API", "Application Programming Interface", "Giao diện lập trình ứng dụng giao tiếp giữa Client và Server"],
-        ["API Gateway", "Application Programming Interface Gateway", "Cổng truy cập hợp nhất định tuyến yêu cầu, chặn đường dẫn nội bộ và quản lý CORS (Spring Cloud Gateway)"],
+        ["API Gateway", "Application Programming Interface Gateway", "Cổng truy cập hợp nhất định tuyến động lb://, xác thực biên, giới hạn tần suất và quản lý CORS (Spring Cloud Gateway)"],
         ["BCrypt", "Blowfish-based Cryptographic Hash", "Thuật toán băm mật khẩu một chiều có muối (Salted Hash) an toàn"],
         ["CDN", "Content Delivery Network", "Mạng phân phối nội dung tĩnh đám mây (Cloudinary) lưu trữ ảnh món ăn"],
+        ["Circuit Breaker", "Resilience4j Circuit Breaker", "Cơ chế ngắt mạch chịu lỗi tự động khi dịch vụ đích gián đoạn hoặc quá tải"],
         ["CORS", "Cross-Origin Resource Sharing", "Cơ chế kiểm soát truy cập tài nguyên giữa các nguồn khác nhau"],
         ["CRUD", "Create, Read, Update, Delete", "Các thao tác cơ bản trên dữ liệu (Thêm, Đọc, Sửa, Xóa)"],
         ["CSDL", "Cơ sở dữ liệu (Database)", "Hệ thống lưu trữ và quản trị dữ liệu có cấu trúc"],
@@ -279,6 +280,7 @@ def setup_cover_and_front_matter(doc, template_path=r'd:\SwitftRide\Bao_cao_Swif
         ["QR Code", "Quick Response Code", "Mã vạch phản hồi nhanh dạng ma trận điểm hai chiều"],
         ["RBAC", "Role-Based Access Control", "Mô hình kiểm soát truy cập và phân quyền người dùng dựa trên vai trò"],
         ["REST", "Representational State Transfer", "Kiến trúc thiết kế dịch vụ web truyền dữ liệu định dạng JSON"],
+        ["Service Discovery", "Netflix Eureka Service Registry", "Trung tâm đăng ký và khám phá vị trí động các instance microservice (:8761)"],
         ["SMTP", "Simple Mail Transfer Protocol", "Giao thức truyền tải thư điện tử đơn giản (Gmail SMTP)"],
         ["SPA", "Single Page Application", "Ứng dụng web trang đơn tải nhanh và chuyển trang mượt mà (React 19)"],
         ["SSL / TLS", "Secure Sockets Layer / Transport Layer Security", "Giao thức bảo mật mã hóa đường truyền mạng"],
@@ -286,7 +288,7 @@ def setup_cover_and_front_matter(doc, template_path=r'd:\SwitftRide\Bao_cao_Swif
         ["TTL", "Time To Live", "Thời gian tồn tại của dữ liệu lưu đệm trong Redis Cache trước khi tự động hết hạn"],
         ["WebSocket", "WebSocket Protocol", "Giao thức kết nối hai chiều thời gian thực giữa trình duyệt và máy chủ (/api/v1/realtime)"]
     ]
-    add_table_data(doc, abbr_headers, abbr_data, [Cm(3.5), Cm(6.5), Cm(6.0)])
+    add_table_data(doc, abbr_headers, abbr_data, [Cm(3.2), Cm(5.8), Cm(7.0)])
 
     # 5. DANH MỤC BẢNG BIỂU
     doc.add_page_break()

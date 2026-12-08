@@ -19,6 +19,7 @@
     <description>Parent POM managing Spring Boot 3.4 microservices for restaurant system</description>
 
     <modules>
+        <module>realtime-outbox</module>
         <module>service-registry</module>
         <module>api-gateway</module>
         <module>auth-user-service</module>
@@ -140,6 +141,16 @@
     </dependencies>
 
     <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <inherited>false</inherited>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
         <pluginManagement>
             <plugins>
                 <plugin>

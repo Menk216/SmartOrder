@@ -74,28 +74,20 @@ const env = { ...process.env };
 if (javaHome) {
   env.JAVA_HOME = javaHome;
   const binDir = path.join(javaHome, 'bin');
-  env.PATH = `${binDir}${path.delimiter}${env.PATH || ''}`;
+  const pathKey = Object.keys(env).find((key) => isWin && key.toUpperCase() === 'PATH') || 'PATH';
+  env[pathKey] = `${binDir}${path.delimiter}${env[pathKey] || ''}`;
 }
 
-let child;
-if (isWin) {
-  child = spawn(process.env.COMSPEC || 'cmd.exe', ['/c', 'mvnw.cmd', ...args], {
-    cwd: backendDir,
-    stdio: 'inherit',
-    env,
-  });
-} else {
-  child = spawn('./mvnw', args, {
-    cwd: backendDir,
-    stdio: 'inherit',
-    env,
-  });
-}
+const useSystemMaven = env.SMARTORDER_USE_SYSTEM_MAVEN === 'true';
+const spawnOptions = { cwd: backendDir, stdio: 'inherit', env };
+const child = isWin
+  ? spawn(process.env.ComSpec || 'cmd.exe', ['/c', useSystemMaven ? 'mvn.cmd' : 'mvnw.cmd', ...args], spawnOptions)
+  : spawn(useSystemMaven ? 'mvn' : './mvnw', args, spawnOptions);
 
 child.on('close', (code) => {
-  process.exit(code || 0);
+  process.exit(code ?? 1);
 });
 child.on('error', (err) => {
-  console.error('Lỗi khi thực thi Maven Wrapper:', err);
+  console.error('Lỗi khi thực thi Maven:', err);
   process.exit(1);
 });

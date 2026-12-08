@@ -115,11 +115,13 @@ Phía sau là 3 Microservices Spring Boot 3.4 cùng đăng ký heartbeat vào Eu
 - Cổng 8081 auth-user-service xử lý bảo mật Spring Security 6, Google OAuth2 và cấp
   JWT HS256 để hai service kia giải mã Stateless.
 - Cổng 8082 catalog-table-service quản lý thực đơn, bàn ăn, tích hợp Redis 7 cache
-  thực đơn (TTL 10 phút, tự fallback khi Redis bận), Cloudinary, ZXing và Gemini AI.
+  thực đơn (TTL 10 phút, tự fallback khi Redis bận), Cloudinary, ZXing, Gemini AI và
+  đẩy thay đổi bàn qua Transactional Outbox (realtime-outbox).
 - Cổng 8083 booking-order-service xử lý đặt bàn, khóa chống trùng, Bếp KDS đẩy sự
-  kiện qua RabbitMQ STOMP, VNPAY và xuất PDF; đồng thời gọi sang catalog-table-service
-  qua @LoadBalanced RestClient bọc Resilience4j Circuit Breaker kèm JWT nội bộ 2 phút từ
-  InternalTokenProvider để lấy đơn giá gốc và cập nhật trạng thái bàn an toàn."
+  kiện tin cậy qua Transactional Outbox (bảng realtime_outbox + OutboxRelay retry
+  exponential backoff) tới RabbitMQ STOMP, VNPAY và xuất PDF; đồng thời gọi sang
+  catalog-table-service qua @LoadBalanced RestClient bọc Resilience4j Circuit Breaker
+  kèm JWT nội bộ 2 phút từ InternalTokenProvider để lấy đơn giá gốc và cập nhật bàn."
 [Chỉ theo đúng hướng mũi tên: Client -> API Gateway <-> Eureka (:8761) -> 3 Microservices
 -> đường dọc nội bộ -> cột CSDL, Redis/RabbitMQ và Bên thứ ba.]
 
@@ -127,7 +129,8 @@ Phía sau là 3 Microservices Spring Boot 3.4 cùng đăng ký heartbeat vào Eu
 Lời thoại:
 "Về cơ sở dữ liệu, hệ thống áp dụng chuẩn Database per Service: 5 bảng cốt lõi được
 tách vào 3 database độc lập hoàn toàn (auth_db cho 8081, catalog_db cho 8082 và
-booking_db cho 8083) trên 3 cụm TiDB Cloud Serverless riêng biệt. Các đường nét đứt
+booking_db cho 8083 trên MySQL 8.0 hoặc tùy chọn 3 cụm TiDB Cloud Serverless), kèm bảng
+kỹ thuật realtime_outbox trong catalog_db và booking_db cho Transactional Outbox. Các đường nét đứt
 trên ERD chỉ là tham chiếu logic theo ID qua REST API chứ không có khóa ngoại chéo DB;
 còn đường nét liền 1:N Cascade giữa reservation_orders và order_items nằm gọn trong
 booking_db, có lưu snapshot đơn giá tại thời điểm đặt."
@@ -136,24 +139,25 @@ booking_db, có lưu snapshot đơn giá tại thời điểm đặt."
 --- Slide 12 — 07 / TRIỂN KHAI: Oracle Cloud VM & Docker Compose 9 Containers (03:25–03:45) ---
 Lời thoại:
 "Về triển khai, file docker-compose.yml đóng gói 9 container trên mạng bridge nội bộ
-cùng 3 named volume bền vững. Bên ngoài chỉ mở duy nhất hai cổng công khai là 5173
-cho Nginx Frontend và 8080 cho API Gateway; ở bên trong, cả 4 ứng dụng Gateway và 3
+cùng 3 named volume bền vững. Bên ngoài mở cổng 5173 cho Nginx Frontend và 8080 cho
+API Gateway (kèm 8761 cho Eureka Dashboard); ở bên trong, cả 4 ứng dụng Gateway và 3
 Microservice đăng ký vào Service Registry cổng 8761 (Eureka), đồng thời 3 backend service
 kết nối tới 3 database tách biệt (auth_db, catalog_db, booking_db) khởi tạo qua
 init-dbs.sql trên MySQL 8.0, cùng Redis 7 và RabbitMQ 4.3 cô lập bên trong. Trên môi
-trường thực tế, GitHub Actions CI/CD tự động đóng gói và triển khai toàn bộ cụm
-container này lên Oracle Cloud VM kết hợp 3 cụm TiDB Cloud Serverless SSL riêng (khu
-vực Tokyo) thông qua bộ biến AUTH_DB_*, CATALOG_DB_* và BOOKING_DB_*."
+trường thực tế, GitHub Actions CI/CD (job verify và deploy-oracle) tự động đóng gói
+và triển khai toàn bộ cụm container này lên máy chủ Oracle Cloud VM (hỗ trợ tùy chọn
+kết nối 3 cụm TiDB Cloud Serverless SSL qua bộ biến AUTH_DB_*, CATALOG_DB_* và BOOKING_DB_*)."
 [Chỉ vào 2 nhãn PUBLIC (:5173, :8080), Eureka (:8761), 3 BE expose nội bộ và 3 khối hạ tầng bên dưới.]
 
 --- Slide 13 — 08 / CÔNG NGHỆ & ĐÁNH GIÁ: Giá trị & Hạn chế thực tế (03:45–04:00) ---
 Lời thoại:
-"Slide 13 tổng hợp vai trò các công nghệ đã áp dụng cùng 25 bộ test Backend JUnit 5 và
-3 bộ test Frontend (28 bộ test). Các hạn chế kiến trúc trước đây như URL tĩnh, thiếu API
-Gateway, Service Discovery, Circuit Breaker, Edge JWT Auth, Rate Limiting, Redis hay
-đẩy KDS real-time đều đã được hoàn thiện. Hiện tại còn 4 điểm giới hạn thực tế: dữ liệu
-vẫn ở mức demo chưa stress test tải lớn, mới phục vụ một chi nhánh, chưa có native mobile
-app Flutter và chưa áp dụng machine learning dự báo nguyên liệu."
+"Slide 13 tổng hợp vai trò các công nghệ đã áp dụng cùng 28 bộ test Backend JUnit 5 và
+3 bộ test Frontend (31 bộ test). Các hạn chế kiến trúc trước đây như URL tĩnh, thiếu API
+Gateway, Service Discovery, Circuit Breaker, Edge JWT Auth, Rate Limiting, Redis,
+đẩy KDS real-time hay nguy cơ mất sự kiện broker (đã xử lý bằng Transactional Outbox)
+đều đã được hoàn thiện. Hiện tại còn 4 điểm giới hạn thực tế: dữ liệu vẫn ở mức demo
+chưa stress test tải lớn, mới phục vụ một chi nhánh, chưa có native mobile app Flutter
+và chưa áp dụng machine learning dự báo nguyên liệu."
 [Không đọc từng ô trong bảng; nhấn mạnh các nâng cấp mới và 4 hạn chế thực tế.]
 
 --- Slide 14 — 09 / PHÂN CÔNG ĐÓNG GÓP: Đồng đều 33.3% / thành viên (04:00–04:10) ---
@@ -289,8 +293,8 @@ Cách 2 — Chạy toàn bộ 9 container qua Docker Compose (từ d:\DoAnJ2EE):
 Kiểm tra nhanh trước giờ G:
 - Bảo đảm dữ liệu chuẩn từ data.sql (166 lệnh sạch: 5 users, 10 bàn, 22 món, 25 đơn,
   100 chi tiết món) đã được nạp đầy đủ, không lẫn dữ liệu test lỗi.
-- Chạy `npm run verify` trước ở nhà để chắc chắn toàn bộ 25 bộ Test Backend + 3 bộ
-  Test Frontend và build đều xanh.
+- Chạy `npm run verify` trước ở nhà để chắc chắn toàn bộ 28 bộ Test Backend + 3 bộ
+  Test Frontend (31 bộ test) và build đều xanh.
 
 2. Mở sẵn các môi trường đăng nhập (4 cửa sổ / browser profile tách biệt)
 --------------------------------------------------------------------------------
@@ -343,7 +347,7 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
 | Service Discovery & API Gateway (:8761/:8080) | `api/client.ts` | `service-registry/.../ServiceRegistryApplication.java`, `api-gateway/.../ApiGatewayApplication.java`, `controller/GatewayFallbackController.java`, `security/JwtAuthenticationGatewayFilter.java`, `security/GatewayJwtService.java`, `ratelimit/ResilientRedisRateLimiter.java`, `ratelimit/ClientRateLimitKeyResolver.java`, `filter/InternalPathBlockFilter.java`, `filter/GatewayRequestLoggingFilter.java`, `exception/GatewayGlobalErrorHandler.java`, `resources/application.yml` |
 | Xác thực JWT/OAuth2 | `pages/public/LoginPage.tsx`, `store/useAuthStore.ts` | `auth-user-service/.../controller/AuthController.java`, `service/AuthService.java`, `security/JwtService.java`, `service/impl/GoogleTokenVerifierServiceImpl.java` |
 | Thực đơn & Redis    | `pages/public/PublicMenuPage.tsx`, `pages/public/QrTableOrderPage.tsx` | `catalog-table-service/.../controller/PublicMenuController.java`, `service/MenuService.java`, `config/RedisCacheConfig.java`, `config/ResilientRedisCacheErrorHandler.java` |
-| Real-time STOMP/MQ  | `api/useRealtimeData.ts`, `components/common/RealtimeStatus.tsx` | `booking-order-service/.../realtime/RealtimeWebSocketConfig.java`, `OrdersPublisher.java`, `RealtimeStompAccess.java` & `catalog-table-service/.../realtime/TablesPublisher.java` |
+| Real-time STOMP/MQ  | `api/useRealtimeData.ts`, `components/common/RealtimeStatus.tsx` | `realtime-outbox/.../OutboxWriter.java`, `OutboxStore.java`, `OutboxRelay.java`, `RabbitOutboxSender.java`, `booking-order-service/.../realtime/RealtimeWebSocketConfig.java`, `OrdersPublisher.java`, `RealtimeStompAccess.java` & `catalog-table-service/.../realtime/TablesPublisher.java` |
 | AI Gemini gợi ý món | `components/common/AiFoodAssistantModal.tsx`| `catalog-table-service/.../controller/AiRecommendationController.java`, `service/AiRecommendationService.java` |
 | Đặt bàn & Khóa bàn  | `pages/customer/BookingAndOrderPage.tsx`, `components/common/CartDrawer.tsx` | `booking-order-service/.../controller/BookingOrderController.java`, `service/BookingOrderService.java`, `entity/TableReservationLock.java` |
 | Giao tiếp nội bộ    | (Server-to-Server, Gateway chặn ngoài)      | `booking-order-service/.../config/RestClientConfig.java`, `client/CatalogTableClient.java`, `exception/CatalogServiceUnavailableException.java`, `security/InternalTokenProvider.java` -> `catalog-table-service/.../controller/InternalTableController.java` |
@@ -373,11 +377,15 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
   + Lọc nội bộ & Truy vết: `InternalPathBlockFilter` chặn `/api/v1/internal/**`,
     `GatewayRequestLoggingFilter` gắn `X-Correlation-Id` đo độ trễ.
 
-- Đồng bộ real-time cho Bếp KDS và Sơ đồ bàn hoạt động thế nào?
-  -> Khi có đơn mới hoặc đổi trạng thái đơn/bàn, `OrdersPublisher` (ở 8083) và
-  `TablesPublisher` (ở 8082) phát thông điệp tới RabbitMQ STOMP Relay (`:61613`).
+- Đồng bộ real-time cho Bếp KDS và Sơ đồ bàn hoạt động thế nào và tránh mất tin khi RabbitMQ gián đoạn ra sao?
+  -> Khi lưu đơn hoặc đổi trạng thái bàn, `OrdersPublisher` (ở 8083) và
+  `TablesPublisher` (ở 8082) gọi `OutboxWriter.enqueueChange(...)` (module `realtime-outbox`)
+  để ghi tín hiệu vào bảng `realtime_outbox` trong cùng transaction CSDL (`Propagation.MANDATORY`).
+  Tiến trình nền `OutboxRelay` (giữ chỗ lease 30s) đọc và gửi qua `RabbitOutboxSender` tới
+  RabbitMQ STOMP Relay (`:61613`, publisher confirm timeout 5s) rồi xóa bản ghi; nếu lỗi sẽ
+  retry theo exponential backoff (2s -> tối đa 5 phút, sau 12 lần chuyển trạng thái `DEAD`).
   `RealtimeWebSocketConfig` phân phối qua kênh `/api/v1/realtime`, Frontend dùng hook
-  `useRealtimeData.ts` lắng nghe và cập nhật UI ngay lập tức.
+  `useRealtimeData.ts` lắng nghe và dự phòng polling 15 giây khi mất kết nối.
 
 - Cơ chế Redis Menu Cache hoạt động ra sao nếu Redis gặp sự cố?
   -> `catalog-table-service` dùng `RedisCacheConfig` (TTL mặc định 10 phút) cache
@@ -409,8 +417,8 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
 - Hệ thống tách Database per Service như thế nào và chạy ở môi trường Test/Docker/Cloud ra sao?
   -> Mỗi service sở hữu database riêng biệt hoàn toàn: `auth_db` (:8081), `catalog_db`
   (:8082) và `booking_db` (:8083), cấu hình qua `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*`.
-  Khi chạy 25 bộ Test Backend dùng 3 H2 DB In-Memory tách biệt (`MODE=MySQL`); chạy `docker compose up` dùng `init-dbs.sql` tạo 3
+  Khi chạy 28 bộ Test Backend dùng H2 DB In-Memory (`MODE=MySQL`); chạy `docker compose up` dùng `init-dbs.sql` tạo 3
   database cô lập trên `mysql:8.0` trong cụm 9 containers; còn trên thực tế Cloud, GitHub
-  Actions CI/CD triển khai toàn bộ cụm Docker lên Oracle Cloud VM trỏ tới 3 cụm TiDB
-  Cloud Serverless SSL độc lập tại khu vực `ap-northeast-1`.
+  Actions CI/CD (`deploy-oracle`) tự động đồng bộ và triển khai cụm 9 containers lên Oracle Cloud VM
+  (đồng thời hỗ trợ tùy chọn kết nối 3 cụm TiDB Cloud Serverless SSL qua `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*`).
 ================================================================================

@@ -22,6 +22,12 @@ spring:
     addresses: ${CLOUDAMQP_URL:}
     connection-timeout: 2s
     channel-rpc-timeout: 3s
+    publisher-confirm-type: correlated
+
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:realtime-outbox-schema.sql
 
   datasource:
     url: ${CATALOG_DB_URL:${DB_URL:jdbc:h2:mem:catalog_db;DB_CLOSE_DELAY=-1;MODE=MySQL}}

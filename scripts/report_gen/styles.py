@@ -54,10 +54,43 @@ def set_academic_table_borders(table, color="000000", sz="4"):
     )
     tblPr.append(borders)
 
+def soften_long_tokens(text):
+    """Cho phép xuống dòng tại các dấu phân cách và ranh giới từ trong định danh hoặc URL dài."""
+    if not text:
+        return text
+
+    def _split_token(match):
+        token = match.group(0)
+        parts = re.sub(
+            r'(https?://)|(?<=[A-Za-z0-9])([/_.-])(?=[A-Za-z0-9])',
+            lambda m: (m.group(1) or m.group(2)) + '\u200b',
+            token,
+        )
+        chunks = parts.split('\u200b')
+        out_chunks = []
+        for chunk in chunks:
+            if len(chunk) >= 14:
+                sub = []
+                last_cut = 0
+                for i in range(1, len(chunk)):
+                    is_camel = chunk[i].isupper() and chunk[i - 1].islower()
+                    if is_camel and (i - last_cut) >= 6 and (len(chunk) - i) >= 4:
+                        sub.append(chunk[last_cut:i])
+                        last_cut = i
+                sub.append(chunk[last_cut:])
+                out_chunks.append('\u200b'.join(sub))
+            else:
+                out_chunks.append(chunk)
+        result = '\u200b'.join(out_chunks).strip('\u200b')
+        result = re.sub(r'\u200b+([),.;:!?]+)$', r'\1', result)
+        return result
+
+    return re.sub(r'\S{10,}', _split_token, text)
+
 def add_heading_1(doc, text, bookmark_id=None):
     p = doc.add_paragraph()
     p.style = doc.styles['Heading 1']
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(14)
     p.paragraph_format.space_after = Pt(6)
     p.paragraph_format.line_spacing = 1.35
@@ -112,12 +145,12 @@ def add_body_p(doc, text, bold_prefix=None, space_after=6):
     p.paragraph_format.space_after = Pt(space_after)
     p.paragraph_format.line_spacing = 1.35
     if bold_prefix:
-        r_pre = p.add_run(bold_prefix)
+        r_pre = p.add_run(soften_long_tokens(bold_prefix))
         r_pre.font.name = FONT_NAME
         r_pre.font.size = Pt(13)
         r_pre.bold = True
         r_pre.font.color.rgb = COLOR_BLACK
-    r = p.add_run(text)
+    r = p.add_run(soften_long_tokens(text))
     r.font.name = FONT_NAME
     r.font.size = Pt(13)
     r.font.color.rgb = COLOR_BLACK
@@ -136,12 +169,12 @@ def add_bullet_p(doc, text, bold_prefix=None, indent_cm=0.8):
     r_dash.bold = True
     r_dash.font.color.rgb = COLOR_BLACK
     if bold_prefix:
-        r_pre = p.add_run(bold_prefix)
+        r_pre = p.add_run(soften_long_tokens(bold_prefix))
         r_pre.font.name = FONT_NAME
         r_pre.font.size = Pt(13)
         r_pre.bold = True
         r_pre.font.color.rgb = COLOR_BLACK
-    r = p.add_run(text)
+    r = p.add_run(soften_long_tokens(text))
     r.font.name = FONT_NAME
     r.font.size = Pt(13)
     r.font.color.rgb = COLOR_BLACK
@@ -217,42 +250,44 @@ def add_caption_figure(doc, text):
         r.font.color.rgb = COLOR_BLACK
     return p
 
-def format_cell(cell, text, bold=False, italic=False, align=WD_ALIGN_PARAGRAPH.LEFT,
-                bg_color=None, font_size=10.5):
-    p = cell.paragraphs[0]
-    p.alignment = align
-    p.paragraph_format.space_before = Pt(2)
-    p.paragraph_format.space_after = Pt(2)
-    p.paragraph_format.line_spacing = 1.15
-    r = p.add_run(text)
-    r.font.name = FONT_NAME
-    r.font.size = Pt(font_size)
-    r.bold = bold
-    r.italic = italic
-    r.font.color.rgb = COLOR_BLACK
+def format_cell(cell, text, bold=False, bg_color=None, font_size=10.5):
+    lines = str(text).split('\n')
+    for idx, line in enumerate(lines):
+        p = cell.paragraphs[0] if idx == 0 else cell.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(2 if idx == 0 else 1)
+        p.paragraph_format.space_after = Pt(2 if idx == len(lines) - 1 else 1)
+        p.paragraph_format.line_spacing = 1.15
+        r = p.add_run(soften_long_tokens(line))
+        r.font.name = FONT_NAME
+        r.font.size = Pt(font_size)
+        r.bold = bold
+        r.font.color.rgb = COLOR_BLACK
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-    set_cell_margins(cell, top=100, bottom=100, left=120, right=120)
+    set_cell_margins(cell, top=80, bottom=80, left=120, right=120)
     if bg_color:
         shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{bg_color}"/>')
         cell._tc.get_or_add_tcPr().append(shading)
 
-def add_table_data(doc, headers, rows_data, col_widths=None):
+def add_table_data(doc, headers, rows_data, col_widths=None, *, allow_row_split=False):
     table = doc.add_table(rows=len(rows_data) + 1, cols=len(headers))
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     set_academic_table_borders(table)
 
-    # Header Row
-    hdr_cells = table.rows[0].cells
-    for i, title in enumerate(headers):
-        format_cell(hdr_cells[i], title, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
-                    bg_color=HEX_HEADER_BG, font_size=11)
+    # Lặp lại tiêu đề bảng khi sang trang và giữ mỗi hàng trên cùng một trang nếu đủ chỗ.
+    table.rows[0]._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
+    if not allow_row_split:
+        for row in table.rows:
+            row._tr.get_or_add_trPr().append(OxmlElement('w:cantSplit'))
 
-    # Data Rows
-    for r_idx, row_values in enumerate(rows_data):
-        row_cells = table.rows[r_idx + 1].cells
-        for c_idx, val in enumerate(row_values):
-            align = WD_ALIGN_PARAGRAPH.CENTER if c_idx in [0, 1] and len(val) <= 15 else WD_ALIGN_PARAGRAPH.LEFT
-            format_cell(row_cells[c_idx], val, bold=False, align=align, font_size=10.5)
+    for cell, title in zip(table.rows[0].cells, headers):
+        format_cell(cell, title, bold=True, bg_color=HEX_HEADER_BG, font_size=11)
+        for paragraph in cell.paragraphs:
+            paragraph.paragraph_format.keep_with_next = True
+
+    for row, values in zip(table.rows[1:], rows_data):
+        for cell, value in zip(row.cells, values):
+            format_cell(cell, value)
 
     if col_widths:
         for row in table.rows:

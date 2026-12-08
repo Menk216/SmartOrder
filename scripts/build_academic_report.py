@@ -32,6 +32,7 @@ def setup_document_styles(doc):
     h1.font.size = Pt(15)
     h1.font.bold = True
     h1.font.color.rgb = COLOR_BLACK
+    h1.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     h1.paragraph_format.line_spacing = 1.35
     h1.paragraph_format.space_before = Pt(14)
     h1.paragraph_format.space_after = Pt(6)
@@ -142,12 +143,18 @@ def generate_full_report(output_filename="Bao_cao_SmartOrder.docx"):
             s._sectPr.remove(b)
             print(f"  - Da go bo pgBorders tai Section {idx}")
 
-    # Add updateFields setting
+    # Add updateFields setting & doNotExpandShiftReturn compatibility
     settings = doc.settings.element
     for child in list(settings):
         if child.tag.endswith('updateFields'):
             settings.remove(child)
     settings.append(parse_xml(f'<w:updateFields {nsdecls("w")} w:val="true"/>'))
+    compat = settings.find(qn('w:compat'))
+    if compat is None:
+        compat = parse_xml(f'<w:compat {nsdecls("w")}/>')
+        settings.append(compat)
+    if compat.find(qn('w:doNotExpandShiftReturn')) is None:
+        compat.append(parse_xml(f'<w:doNotExpandShiftReturn {nsdecls("w")}/>'))
 
     # Save docx
     doc.save(output_filename)

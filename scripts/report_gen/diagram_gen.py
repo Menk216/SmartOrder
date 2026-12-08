@@ -220,12 +220,12 @@ def generate_architecture_diagram(output_path="docs/report_assets/diagrams/micro
         ("catalog-table-service (:8082)", [
             "Quản lý 22 Món & 10 Bàn ăn",
             "Redis Menu Cache + Fallback",
-            "TablesPublisher (RabbitMQ)",
+            "TablesPublisher + OutboxRelay",
             "ZXing QR + Cloudinary + Gemini AI"
         ], 5.25),
         ("booking-order-service (:8083)", [
             "Đặt bàn (TableReservationLock)",
-            "WebSocket STOMP + OrdersPub",
+            "STOMP + OrdersPub + OutboxRelay",
             "@LoadBalanced + Resilience4j CB",
             "InternalTokenProvider + VNPAY/PDF"
         ], 9.55)
@@ -254,13 +254,13 @@ def generate_architecture_diagram(output_path="docs/report_assets/diagrams/micro
                                      edgecolor="#4F46E5", facecolor="#EEF2FF", linewidth=1.5)
     ax.add_patch(rect_db)
     ax.text(0.85, 1.90, "DATABASE PER SERVICE & REDIS CACHE", fontsize=8.4, fontweight='bold', color="#4338CA")
-    ax.text(0.85, 1.18, "- 3 DB Độc lập: auth_db / catalog_db / booking_db\n- Cloud: 3 Cụm TiDB Cloud SSL (Tokyo)\n- Docker: MySQL 8.0 (3 Schema) | Test: H2\n- Redis 7: Menu Cache (TTL + Fallback)", fontsize=7.0, color="#1E1B4B", va='center')
+    ax.text(0.85, 1.18, "- 3 DB Độc lập: auth_db / catalog_db / booking_db\n- Transactional Outbox: bảng realtime_outbox\n- Docker: MySQL 8.0 | Test: H2 | Cloud: TiDB SSL\n- Redis 7: Menu Cache (TTL + Fallback)", fontsize=7.0, color="#1E1B4B", va='center')
 
     rect_mq = patches.FancyBboxPatch((5.15, 0.35), 4.15, 1.85, boxstyle="round,pad=0.1,rounding_size=0.15",
                                      edgecolor="#DB2777", facecolor="#FDF2F8", linewidth=1.5)
     ax.add_patch(rect_mq)
     ax.text(5.40, 1.90, "MESSAGE BROKER (RabbitMQ)", fontsize=8.8, fontweight='bold', color="#BE185D")
-    ax.text(5.40, 1.22, "- AMQP + Plugin rabbitmq_stomp\n- /topic/smartorder.tables.changed\n- /topic/smartorder.orders.changed\n  (Bảo vệ bởi RealtimeStompAccess)", fontsize=7.1, color="#831843", va='center')
+    ax.text(5.40, 1.22, "- AMQP + STOMP + Publisher Confirm\n- OutboxRelay Retry Backoff (2s-5m)\n- /topic/smartorder.tables.changed\n- /topic/smartorder.orders.changed", fontsize=7.0, color="#831843", va='center')
 
     rect_ext = patches.FancyBboxPatch((9.60, 0.35), 4.30, 1.85, boxstyle="round,pad=0.1,rounding_size=0.15",
                                       edgecolor="#D97706", facecolor="#FFFBEB", linewidth=1.5)
