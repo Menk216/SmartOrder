@@ -46,14 +46,29 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    container_name: restaurant_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   auth-user-service:
     build:
       context: ./backend
       dockerfile: auth-user-service/Dockerfile
     container_name: auth_user_service
     restart: always
-    ports:
-      - "8081:8081"
+    expose:
+      - "8081"
     environment:
       SERVER_PORT: 8081
       DB_DRIVER: com.mysql.cj.jdbc.Driver
@@ -71,8 +86,8 @@ services:
       dockerfile: catalog-table-service/Dockerfile
     container_name: catalog_table_service
     restart: always
-    ports:
-      - "8082:8082"
+    expose:
+      - "8082"
     environment:
       <<: *realtime
       SERVER_PORT: 8082
@@ -87,8 +102,15 @@ services:
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://cheapkeyai.shop/v1}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      CACHE_TYPE: redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      REDIS_MENU_TTL: ${REDIS_MENU_TTL:-10m}
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       rabbitmq:
         condition: service_started
@@ -99,8 +121,8 @@ services:
       dockerfile: booking-order-service/Dockerfile
     container_name: booking_order_service
     restart: always
-    ports:
-      - "8083:8083"
+    expose:
+      - "8083"
     environment:
       <<: *realtime
       SERVER_PORT: 8083
@@ -125,6 +147,26 @@ services:
       rabbitmq:
         condition: service_started
 
+  api-gateway:
+    build:
+      context: ./backend
+      dockerfile: api-gateway/Dockerfile
+    container_name: api_gateway
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      AUTH_SERVICE_URL: http://auth-user-service:8081
+      CATALOG_SERVICE_URL: http://catalog-table-service:8082
+      BOOKING_SERVICE_URL: http://booking-order-service:8083
+      BOOKING_WS_URL: ws://booking-order-service:8083
+      GATEWAY_ALLOWED_ORIGIN_PATTERNS: ${GATEWAY_ALLOWED_ORIGIN_PATTERNS:-*}
+    depends_on:
+      - auth-user-service
+      - catalog-table-service
+      - booking-order-service
+
   frontend:
     build:
       context: ./frontend
@@ -134,10 +176,9 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      - auth-user-service
-      - catalog-table-service
-      - booking-order-service
+      - api-gateway
 
 volumes:
   mysql_data:
   rabbitmq_data:
+  redis_data:

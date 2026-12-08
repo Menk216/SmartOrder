@@ -8,7 +8,10 @@ import com.restaurant.catalog.repository.DiningTableRepository;
 import com.restaurant.catalog.repository.MenuItemRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -24,6 +27,7 @@ public class DataInitializer implements CommandLineRunner {
 
     private final DiningTableRepository tableRepository;
     private final MenuItemRepository menuRepository;
+    private final ObjectProvider<CacheManager> cacheManagerProvider;
 
     @Override
     public void run(String... args) {
@@ -248,6 +252,24 @@ public class DataInitializer implements CommandLineRunner {
 
             menuRepository.saveAll(defaultItems);
             log.info("Khởi tạo thành công {} món ăn thực đơn cho Nhà Hàng Bếp Việt", defaultItems.size());
+            clearMenuCachesIfPresent();
+        }
+    }
+
+    private void clearMenuCachesIfPresent() {
+        CacheManager cacheManager = cacheManagerProvider.getIfAvailable();
+        if (cacheManager == null) {
+            return;
+        }
+        for (String cacheName : List.of(CacheNames.MENU_LIST, CacheNames.MENU_ITEM, CacheNames.MENU_CATEGORIES)) {
+            try {
+                Cache cache = cacheManager.getCache(cacheName);
+                if (cache != null) {
+                    cache.clear();
+                }
+            } catch (RuntimeException ex) {
+                log.warn("Không thể xóa bộ nhớ đệm '{}' sau khi khởi tạo dữ liệu: {}", cacheName, ex.getMessage());
+            }
         }
     }
 }

@@ -76,7 +76,7 @@ def build_chapter_2(doc):
         ["id", "BIGINT", "PK, Auto Increment", "Định danh duy nhất của bàn ăn"],
         ["table_number", "VARCHAR(30)", "UNIQUE, NOT NULL", "Số hiệu bàn định danh (Ví dụ: T01, T02, VIP-01)"],
         ["capacity", "INT", "NOT NULL", "Sức chứa số lượng khách tối đa tại bàn (2, 4, 6, 8, 12 chỗ)"],
-        ["area", "VARCHAR(50)", "NOT NULL", "Khu vực phân bổ mặt bằng (Tầng 1, Tầng 2, Phòng VIP)"],
+        ["area", "VARCHAR(50)", "NOT NULL", "Khu vực phân bổ mặt bằng (Tầng 1, Tầng 2, Phòng VIP, Sân vườn)"],
         ["status", "VARCHAR(20)", "NOT NULL", "Trạng thái phục vụ (AVAILABLE: Trống, RESERVED: Đã đặt, OCCUPIED: Đang ăn)"],
         ["qr_code_url", "VARCHAR(255)", "NULLABLE", "Đường dẫn tải tệp ảnh mã QR động do hệ thống sinh"],
         ["active", "BOOLEAN", "NOT NULL, Default TRUE", "Trạng thái hoạt động của bàn ăn"],
@@ -178,7 +178,7 @@ def build_chapter_2(doc):
     # 2.3 GIAO DIỆN
     # -------------------------------------------------------------------------
     add_heading_2(doc, "2.3 GIAO DIỆN", "ch2_3")
-    add_body_p(doc, "Hệ thống SmartOrder sở hữu tổng cộng 17 màn hình chức năng chính, được thiết kế đồng bộ theo tông màu văn hóa ẩm thực Bếp Việt (vàng đồng, nâu gỗ trầm, đỏ gạch) mang lại trải nghiệm ấm cúng, sang trọng và thuận tiện tối đa cho cả khách hàng lẫn nhân viên nhà hàng.")
+    add_body_p(doc, "Hệ thống SmartOrder sở hữu hệ thống giao diện trực quan gồm 18 màn hình và hộp thoại chức năng chính, được thiết kế đồng bộ theo tông màu văn hóa ẩm thực Bếp Việt (vàng đồng, nâu gỗ trầm, đỏ gạch) mang lại trải nghiệm ấm cúng, sang trọng và thuận tiện tối đa cho cả khách hàng lẫn nhân viên nhà hàng.")
 
     # 2.3.1 Giao diện quản trị
     add_heading_3(doc, "2.3.1 Giao diện quản trị (Nhóm người dùng Quản lý và Nhân viên)", "ch2_3_1")
@@ -196,7 +196,7 @@ def build_chapter_2(doc):
     add_picture_with_caption(doc, "docs/report_assets/ui_screens/hinh_05_admin_tables.png",
                              "Hình 5: Giao diện quản trị - Quản lý bàn ăn và tạo mã QR")
 
-    add_body_p(doc, "Màn hình Bếp KDS (Kitchen Display System) dạng bảng Kanban trực quan giúp đầu bếp nắm bắt kịp thời các đơn món vừa được đặt, chuyển đổi trạng thái chế biến theo thời gian thực:", "d) ")
+    add_body_p(doc, "Màn hình điều phối Bếp KDS (Kitchen Display System) trực quan với các thẻ lọc trạng thái theo thời gian thực giúp đầu bếp nắm bắt kịp thời các đơn món vừa được đặt và cập nhật tiến độ chế biến:", "d) ")
     add_picture_with_caption(doc, "docs/report_assets/ui_screens/hinh_06_staff_kds.png",
                              "Hình 6: Giao diện nhân viên - Màn hình Bếp KDS điều phối món")
 
@@ -248,10 +248,14 @@ def build_chapter_2(doc):
     add_picture_with_caption(doc, "docs/report_assets/ui_screens/hinh_17_user_vnpay_return.png",
                              "Hình 17: Giao diện người dùng - Tiếp nhận kết quả thanh toán VNPAY")
 
-    add_body_p(doc, "Trang Lịch sử đơn hàng cá nhân hỗ trợ khách hàng theo dõi tiến độ phục vụ và cung cấp nút tải về hóa đơn điện tử định dạng PDF:", "j) ")
+    add_body_p(doc, "Trang Lịch sử đặt bàn và đơn hàng cá nhân hỗ trợ khách hàng theo dõi chi tiết tiến trình phục vụ, danh sách món gọi và trạng thái thanh toán:", "j) ")
     add_picture_with_caption(doc, "docs/report_assets/ui_screens/hinh_18_user_my_orders.png",
-                             "Hình 18: Giao diện người dùng - Lịch sử đơn hàng & Hóa đơn PDF")
+                             "Hình 18: Giao diện người dùng - Lịch sử đặt bàn và đơn hàng cá nhân")
 
-    add_body_p(doc, "Modal Trợ lý Trí tuệ Nhân tạo AI Gemini tư vấn thực đơn mâm cơm gia đình cân đối ngân sách và khẩu vị chỉ với 1 cú nhấp chuột:", "k) ")
+    add_body_p(doc, "Hộp thoại xem trước và tải về Hóa đơn thanh toán điện tử định dạng PDF được kết xuất động từ thư viện OpenPDF với đầy đủ thông tin đối soát:", "k) ")
+    add_picture_with_caption(doc, "docs/report_assets/ui_screens/hinh_18b_user_invoice_pdf.png",
+                             "Hình 19: Giao diện người dùng - Xem trước và tải Hóa đơn điện tử PDF")
+
+    add_body_p(doc, "Modal Trợ lý Trí tuệ Nhân tạo AI Gemini phối vị và gợi ý mâm cơm gia đình cân đối ngân sách, số người ăn cùng nút thêm toàn bộ thực đơn vào giỏ hàng chỉ với một chạm:", "l) ")
     add_picture_with_caption(doc, "docs/report_assets/ui_screens/hinh_19_user_ai_planner.png",
-                             "Hình 19: Giao diện người dùng - Trợ lý AI Gemini tư vấn mâm cơm")
+                             "Hình 20: Giao diện người dùng - Trợ lý AI Gemini tư vấn mâm cơm")

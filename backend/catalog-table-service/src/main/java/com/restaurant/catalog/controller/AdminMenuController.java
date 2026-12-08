@@ -82,4 +82,14 @@ public class AdminMenuController {
         menuService.deleteMenuItem(id);
         return ResponseEntity.ok(Map.of("message", "Đã xóa món ăn thành công với mã ID: " + id));
     }
+
+    /**
+     * Xóa thủ công toàn bộ bộ nhớ đệm thực đơn trên Redis.
+     */
+    @PostMapping("/cache/evict")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> evictMenuCache() {
+        menuService.evictAllMenuCaches();
+        return ResponseEntity.ok(Map.of("message", "Đã làm mới bộ nhớ đệm thực đơn thành công."));
+    }
 }

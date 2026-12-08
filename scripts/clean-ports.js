@@ -1,7 +1,7 @@
 const { execSync } = require('child_process');
 
-const ports = [8081, 8082, 8083, 5173];
-console.log('[CLEAN] Kiểm tra và giải phóng các cổng 8081, 8082, 8083, 5173 trước khi khởi động...');
+const ports = [8080, 8081, 8082, 8083, 5173];
+console.log('[CLEAN] Kiểm tra và giải phóng các cổng 8080, 8081, 8082, 8083, 5173 trước khi khởi động...');
 
 if (process.platform === 'win32') {
   ports.forEach((port) => {

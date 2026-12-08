@@ -76,7 +76,7 @@ jobs:
           set -euo pipefail
           git config --local credential.https://git.heroku.com.helper '!f() { if [ "$1" = get ]; then printf "username=_\npassword=%s\n" "$HEROKU_API_KEY"; fi; }; f'
           # Booking phải phát JWT nội bộ trước khi Catalog bắt đầu yêu cầu token này.
-          for app in bepviet-auth-service bepviet-booking-service bepviet-catalog-service; do
+          for app in bepviet-auth-service bepviet-booking-service bepviet-catalog-service bepviet-api-gateway; do
             echo "Deploying backend subtree to $app..."
             git subtree push --prefix backend "https://git.heroku.com/$app.git" main
           done
@@ -84,8 +84,9 @@ jobs:
       - name: "4. Deployment Summary"
         run: |
           echo "=========================================================="
-          echo "ALL 3 BACKEND MICROSERVICES SUCCESSFULLY DEPLOYED TO CLOUD"
-          echo "1. Auth Service:    https://bepviet-auth-service-9d917df9c554.herokuapp.com"
-          echo "2. Catalog Service: https://bepviet-catalog-service-525768f2f99c.herokuapp.com"
-          echo "3. Booking Service: https://bepviet-booking-service-423e0bd45289.herokuapp.com"
+          echo "ALL 4 BACKEND MICROSERVICES SUCCESSFULLY DEPLOYED TO CLOUD"
+          echo "1. API Gateway:     https://bepviet-api-gateway-c066e8cda8fa.herokuapp.com"
+          echo "2. Auth Service:    https://bepviet-auth-service-9d917df9c554.herokuapp.com"
+          echo "3. Catalog Service: https://bepviet-catalog-service-525768f2f99c.herokuapp.com"
+          echo "4. Booking Service: https://bepviet-booking-service-423e0bd45289.herokuapp.com"
           echo "=========================================================="

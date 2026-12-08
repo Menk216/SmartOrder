@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Client, ReconnectionTimeMode } from '@stomp/stompjs';
 import { isAxiosError } from 'axios';
+import { API_GATEWAY_BASE_URL } from './client';
 
 const ordersTopic = { destination: '/topic/smartorder.orders.changed', id: 'orders' };
 const tablesTopic = { destination: '/topic/smartorder.tables.changed', id: 'tables' };
@@ -25,13 +26,22 @@ function getTokenExpiry(token: string): number | undefined {
   }
 }
 
-function getSocketUrl() {
-  const orderApiUrl = (import.meta.env.VITE_ORDER_API_URL || '/api/v1').replace(/\/+$/, '');
-  const url = new URL(import.meta.env.VITE_REALTIME_URL || `${orderApiUrl}/realtime`, window.location.href);
+export function resolveRealtimeSocketUrl(
+  realtimeUrl?: string,
+  gatewayBaseUrl: string = API_GATEWAY_BASE_URL,
+  originHref: string = window.location.href,
+): string {
+  const normalizedGateway = gatewayBaseUrl.replace(/\/+$/, '');
+  const target = realtimeUrl?.trim() || `${normalizedGateway}/realtime`;
+  const url = new URL(target, originHref);
   if (url.protocol === 'http:') url.protocol = 'ws:';
   if (url.protocol === 'https:') url.protocol = 'wss:';
   if (url.protocol !== 'ws:' && url.protocol !== 'wss:') throw new Error('URL WebSocket không hợp lệ.');
   return url.href;
+}
+
+function getSocketUrl() {
+  return resolveRealtimeSocketUrl(import.meta.env.VITE_REALTIME_URL, API_GATEWAY_BASE_URL, window.location.href);
 }
 
 export function useRealtimeData<T>(

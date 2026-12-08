@@ -53,6 +53,9 @@ setConfig('bepviet-catalog-service', {
   CLOUDINARY_CLOUD_NAME: env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: env.CLOUDINARY_API_SECRET,
+  CACHE_TYPE: env.CACHE_TYPE || 'redis',
+  SPRING_DATA_REDIS_URL: env.SPRING_DATA_REDIS_URL || '',
+  REDIS_MENU_TTL: env.REDIS_MENU_TTL || '10m',
 });
 
 // 3. Booking Service
@@ -66,11 +69,21 @@ setConfig('bepviet-booking-service', {
   VNPAY_TMN_CODE: env.VNPAY_TMN_CODE,
   VNPAY_HASH_SECRET: env.VNPAY_HASH_SECRET,
   VNPAY_PAY_URL: env.VNPAY_PAY_URL,
-  VNPAY_RETURN_URL: 'https://bepviet-restaurant.vercel.app/payment/vnpay-return',
+  VNPAY_RETURN_URL: 'https://smart-order-psi-ecru.vercel.app/payment/vnpay-return',
   MAIL_HOST: env.MAIL_HOST,
   MAIL_PORT: env.MAIL_PORT,
   MAIL_USERNAME: env.MAIL_USERNAME,
   MAIL_PASSWORD: env.MAIL_PASSWORD,
 });
 
-console.log('\n[HEROKU] Đã nạp hoàn tất toàn bộ Config Vars cho 3 ứng dụng!');
+// 4. API Gateway Service
+setConfig('bepviet-api-gateway', {
+  APP_JAR: 'api-gateway/target/api-gateway-1.0.0.jar',
+  AUTH_SERVICE_URL: 'https://bepviet-auth-service-9d917df9c554.herokuapp.com',
+  CATALOG_SERVICE_URL: 'https://bepviet-catalog-service-525768f2f99c.herokuapp.com',
+  BOOKING_SERVICE_URL: 'https://bepviet-booking-service-423e0bd45289.herokuapp.com',
+  BOOKING_WS_URL: 'wss://bepviet-booking-service-423e0bd45289.herokuapp.com',
+  GATEWAY_ALLOWED_ORIGIN_PATTERNS: 'https://smart-order-psi-ecru.vercel.app,https://smart-order-git-main-zaikamans-projects.vercel.app,https://smart-order-*-zaikamans-projects.vercel.app',
+});
+
+console.log('\n[HEROKU] Đã nạp hoàn tất toàn bộ Config Vars cho 4 ứng dụng!');

@@ -25,7 +25,7 @@ def build_chapter_1(doc):
     add_bullet_p(doc, "Xem trang chủ giới thiệu về không gian ẩm thực, câu chuyện văn hóa ẩm thực truyền thống Bếp Việt và hướng dẫn quy trình đặt bàn, gọi món trực tuyến.")
     add_bullet_p(doc, "Tra cứu thực đơn đầy đủ gồm 22 món ăn đặc sắc thuộc 5 phân loại ẩm thực: Khai vị, Món chính & Cơm niêu, Lẩu & Canh truyền thống, Rau xào & Đồ ăn kèm, Đồ uống & Tráng miệng.")
     add_bullet_p(doc, "Tìm kiếm món ăn theo từ khóa thời gian thực và lọc món ăn theo danh mục, mức giá và trạng thái còn món (AVAILABLE) hoặc tạm hết (OUT_OF_STOCK).")
-    add_bullet_p(doc, "Tra cứu sơ đồ bàn ăn trực quan theo từng phân khu mặt bằng: Tầng 1 (Khu vực phổ thông), Tầng 2 (Khu vực gia đình) và Phòng VIP riêng tư, nắm bắt chính xác sức chứa và tình trạng bàn trống theo thời gian thực.")
+    add_bullet_p(doc, "Tra cứu sơ đồ bàn ăn trực quan theo từng phân khu mặt bằng: Tầng 1 (Khu vực phổ thông), Tầng 2 (Khu vực gia đình), Phòng VIP riêng tư và khu vực Sân vườn, nắm bắt chính xác sức chứa và tình trạng bàn trống theo thời gian thực.")
     add_bullet_p(doc, "Quét mã QR dán tại bàn ăn bằng camera điện thoại thông minh để truy cập thẳng vào trang gọi món định danh cho số bàn tương ứng mà không bắt buộc phải tải ứng dụng di động.")
     add_bullet_p(doc, "Trò chuyện và nhận gợi ý mâm cơm gia đình cân đối dinh dưỡng và tối ưu chi phí từ Trợ lý Trí tuệ Nhân tạo AI Gemini.")
     add_bullet_p(doc, "Đăng ký tài khoản khách hàng mới hoặc đăng nhập tài khoản thành viên để hưởng đầy đủ quyền lợi lưu trữ lịch sử và theo dõi đơn hàng.")
@@ -44,7 +44,7 @@ def build_chapter_1(doc):
     # Nhóm 3: Nhân viên vận hành
     add_body_p(doc, "Đối với nhóm người dùng nhân viên vận hành (Staff - Phục vụ, Thu ngân, Bếp KDS):", "c) ")
     add_bullet_p(doc, "Đăng nhập vào phân hệ nhân viên với tài khoản định danh được cấp quyền ROLE_STAFF.")
-    add_bullet_p(doc, "Màn hình điều phối Bếp KDS (Kitchen Display System): giao diện bảng Kanban chuyên dụng hiển thị toàn bộ các món ăn được gọi theo từng đơn hàng, tự động sắp xếp theo thứ tự thời gian gọi món.")
+    add_bullet_p(doc, "Màn hình điều phối Bếp KDS (Kitchen Display System): giao diện điều phối trực quan tích hợp các thẻ lọc trạng thái, hiển thị toàn bộ các món ăn được gọi theo từng đơn hàng và tự động sắp xếp theo thứ tự thời gian gọi món.")
     add_bullet_p(doc, "Nhân viên Bếp thao tác chuyển trạng thái món ăn một chạm: từ Chờ nấu (PENDING/CONFIRMED) sang Đang chế biến (PREPARING) và Hoàn thành sẵn sàng ra món (SERVED).")
     add_bullet_p(doc, "Màn hình quản lý sơ đồ bàn phục vụ: theo dõi tổng thể tình trạng tất cả các bàn trong nhà hàng (Trống - AVAILABLE, Đã đặt - RESERVED, Đang phục vụ - OCCUPIED).")
     add_bullet_p(doc, "Tiếp nhận thực khách đến nhận bàn (Check-in), đối soát mã đơn đặt trước và chuyển trạng thái bàn ăn sang Đang phục vụ.")
@@ -57,7 +57,7 @@ def build_chapter_1(doc):
     add_bullet_p(doc, "Đăng nhập vào phân hệ quản trị với tài khoản quyền lực tối cao ROLE_ADMIN.")
     add_bullet_p(doc, "Quản lý danh mục ẩm thực và toàn bộ thực đơn 22 món ăn: thêm món mới, cập nhật giá bán, mô tả, danh mục và chuyển đổi trạng thái kinh doanh của món ăn.")
     add_bullet_p(doc, "Tải tệp hình ảnh món ăn trực tiếp lên nền tảng đám mây Cloudinary thông qua API, nhận lại đường dẫn ảnh tĩnh tối ưu tự động.")
-    add_bullet_p(doc, "Quản trị cơ sở vật chất bàn ăn: thêm bàn mới, chỉnh sửa số hiệu bàn, sức chứa khách, khu vực phân bổ và tình trạng kích hoạt.")
+    add_bullet_p(doc, "Quản trị cơ sở vật chất bàn ăn: thêm bàn mới, chỉnh sửa số hiệu bàn, sức chứa khách, khu vực phân bổ (Tầng 1, Tầng 2, Phòng VIP, Sân vườn) và tình trạng kích hoạt.")
     add_bullet_p(doc, "Hệ thống tự động sinh mã QR hai chiều chất lượng cao định dạng PNG cho từng bàn ăn bằng thư viện ZXing, cho phép tải về hàng loạt để in ấn và dán tại bàn.")
     add_bullet_p(doc, "Quản lý danh sách người dùng hệ thống: tra cứu thông tin khách hàng, nhân viên, kích hoạt hoặc vô hiệu hóa tài khoản vi phạm chính sách.")
     add_bullet_p(doc, "Báo cáo và thống kê kinh doanh: theo dõi doanh thu thời gian thực, tổng số lượng đơn đặt bàn, tỷ lệ lấp đầy bàn ăn và biểu đồ xếp hạng các món ăn bán chạy nhất.")
@@ -95,7 +95,7 @@ def build_chapter_1(doc):
     req_data = [
         ["1", "Khách vãng lai", "Cơ bản", "Xem giới thiệu, xem thực đơn 22 món, tra cứu sơ đồ bàn, quét QR tại bàn, tư vấn AI, đăng ký tài khoản"],
         ["2", "Khách thành viên", "Cơ bản & Nâng cao", "Đăng nhập JWT / Google OAuth2, đặt bàn trước, chọn món, giỏ hàng, thanh toán VNPAY, nhận email, tải hóa đơn PDF"],
-        ["3", "Nhân viên Bếp", "Cơ bản", "Màn hình Bếp KDS Kanban, cập nhật trạng thái chế biến món ăn thời gian thực (Chờ nấu -> Đang nấu -> Ra món)"],
+        ["3", "Nhân viên Bếp", "Cơ bản", "Màn hình điều phối Bếp KDS, cập nhật trạng thái chế biến món ăn thời gian thực (Chờ nấu -> Đang nấu -> Ra món)"],
         ["4", "Nhân viên Phục vụ", "Cơ bản", "Quản lý sơ đồ bàn, check-in đón khách, chuyển đổi bàn ăn, giải phóng bàn ăn khi khách hoàn tất dùng bữa"],
         ["5", "Nhân viên Thu ngân", "Cơ bản", "Xác nhận thanh toán tiền mặt tại quầy, cập nhật trạng thái đơn hàng sang PAID, in hóa đơn thanh toán"],
         ["6", "Quản trị viên (Admin)", "Cơ bản & Nâng cao", "Quản lý thực đơn và danh mục món, upload ảnh Cloudinary, quản lý bàn ăn, tạo và tải mã QR ZXing, thống kê doanh thu"]

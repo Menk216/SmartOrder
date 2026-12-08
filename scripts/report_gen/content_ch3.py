@@ -32,14 +32,14 @@ def build_chapter_3(doc):
             "2",
             "Trịnh Thế Mạnh",
             "3123410211",
-            "Thành viên - Thiết kế mô hình quan hệ thực thể (ERD) và từ điển dữ liệu CSDL quan hệ 5 thực thể cốt lõi; Hiện thực dịch vụ catalog-table-service (cổng 8082); Xây dựng danh mục và dữ liệu 22 món ăn truyền thống Bếp Việt; Quản trị sơ đồ bàn ăn 3 khu vực; Tích hợp dịch vụ lưu trữ đám mây Cloudinary API hỗ trợ upload ảnh món ăn; Nghiên cứu và hiện thực phân hệ Trợ lý Trí tuệ Nhân tạo Google AI Gemini tư vấn mâm cơm gia đình Bếp Việt.",
+            "Thành viên - Thiết kế mô hình quan hệ thực thể (ERD) và từ điển dữ liệu CSDL quan hệ 5 thực thể cốt lõi; Hiện thực dịch vụ catalog-table-service (cổng 8082); Xây dựng danh mục và dữ liệu 22 món ăn truyền thống Bếp Việt; Quản trị sơ đồ bàn ăn theo các khu vực (Tầng 1, Tầng 2, Phòng VIP, Sân vườn); Tích hợp dịch vụ lưu trữ đám mây Cloudinary API hỗ trợ upload ảnh món ăn; Nghiên cứu và hiện thực phân hệ Trợ lý Trí tuệ Nhân tạo Google AI Gemini tư vấn mâm cơm gia đình Bếp Việt.",
             "100%"
         ],
         [
             "3",
             "Nguyễn Hoàng Sang",
             "3122410356",
-            "Thành viên - Hiện thực dịch vụ auth-user-service (cổng 8081); Thiết lập chuỗi bảo mật Spring Security 6, cơ chế xác thực JWT Stateless và đăng nhập 1-chạm Google OAuth2 Identity; Xây dựng module tự động gửi email hóa đơn và mã xác nhận qua Gmail SMTP; Phụ trách toàn bộ kiến trúc và phát triển tầng Frontend Single Page Application bằng React 19, TypeScript, Vite và Tailwind CSS; Hiện thực 17 màn hình giao diện khách hàng, bếp KDS và quản trị Admin.",
+            "Thành viên - Hiện thực dịch vụ auth-user-service (cổng 8081); Thiết lập chuỗi bảo mật Spring Security 6, cơ chế xác thực JWT Stateless và đăng nhập 1-chạm Google OAuth2 Identity; Xây dựng module tự động gửi email hóa đơn và mã xác nhận qua Gmail SMTP; Phụ trách toàn bộ kiến trúc và phát triển tầng Frontend Single Page Application bằng React 19, TypeScript, Vite và Tailwind CSS; Hiện thực đầy đủ các màn hình và hộp thoại giao diện khách hàng, bếp điều phối KDS và quản trị Admin.",
             "100%"
         ]
     ]
@@ -52,7 +52,7 @@ def build_chapter_3(doc):
     add_bullet_p(doc, "Hệ thống được thiết kế theo đúng chuẩn kiến trúc phần mềm phân tán Microservices với 3 dịch vụ độc lập phân tách rõ ràng ranh giới nghiệp vụ (Auth, Catalog, Booking), cho phép mở rộng linh hoạt theo chiều ngang (Horizontal Scaling) và bảo trì dễ dàng.")
     add_bullet_p(doc, "Áp dụng đầy đủ và thành thạo các công nghệ nền tảng cốt lõi của hệ sinh thái Spring Framework: Spring Boot 3.4, Spring Data JPA / Hibernate, Spring Security 6, Spring Web RESTful API và Spring Mail.")
     add_bullet_p(doc, "Hiện thực thành công trọn vẹn 7 chức năng nâng cao mang tính ứng dụng cao: đăng nhập Google OAuth2, xác thực JWT không trạng thái, cổng thanh toán VNPAY, gửi mail tự động qua Gmail SMTP, kết xuất hóa đơn PDF chuyên nghiệp với OpenPDF, sinh mã QR động với ZXing và tư vấn thực đơn thông minh bằng Trợ lý Trí tuệ Nhân tạo Google AI Gemini.")
-    add_bullet_p(doc, "Giao diện người dùng Single Page Application React 19 hiện đại, thẩm mỹ, tải trang cực nhanh, tối ưu hóa trải nghiệm khách hàng với bảng Kanban Bếp KDS và sơ đồ bàn ăn trực quan.")
+    add_bullet_p(doc, "Giao diện người dùng Single Page Application React 19 hiện đại, thẩm mỹ, tải trang cực nhanh, tối ưu hóa trải nghiệm khách hàng với màn hình điều phối Bếp KDS và sơ đồ bàn ăn trực quan.")
     add_bullet_p(doc, "Hỗ trợ môi trường triển khai linh hoạt: kiểm thử nội bộ trên cơ sở dữ liệu H2 Database In-Memory cô lập và sẵn sàng triển khai thực tế trên môi trường đám mây TiDB Cloud Serverless kết hợp Vercel Hosting.")
 
     # 3.3 HƯỚNG PHÁT TRIỂN

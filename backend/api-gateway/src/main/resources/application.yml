@@ -1,0 +1,72 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: 5000
+        response-timeout: 30s
+
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "${GATEWAY_ALLOWED_ORIGIN_PATTERNS:*}"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            exposedHeaders:
+              - X-Correlation-Id
+              - Content-Disposition
+            allowCredentials: true
+            maxAge: 3600
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin Vary, RETAIN_FIRST
+
+      routes:
+        # Kênh WebSocket STOMP cập nhật thời gian thực tới Booking Service
+        - id: booking-realtime-ws
+          uri: ${BOOKING_WS_URL:ws://localhost:8083}
+          predicates:
+            - Path=/api/v1/realtime,/api/v1/realtime/**
+
+        # Service 1: Auth & User Service (Cổng 8081)
+        - id: auth-user-service
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/admin/users,/api/v1/admin/users/**
+
+        # Service 2: Catalog & Table Service (Cổng 8082)
+        - id: catalog-table-service
+          uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/v1/menu,/api/v1/menu/**,/api/v1/tables,/api/v1/tables/**,/api/v1/admin/menu,/api/v1/admin/menu/**,/api/v1/admin/tables,/api/v1/admin/tables/**,/api/v1/staff/tables,/api/v1/staff/tables/**
+
+        # Service 3: Booking & Order Service (Cổng 8083)
+        - id: booking-order-service
+          uri: ${BOOKING_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/orders,/api/v1/orders/**,/api/v1/payments,/api/v1/payments/**,/api/v1/staff/orders,/api/v1/staff/orders/**,/api/v1/admin/statistics,/api/v1/admin/statistics/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  level:
+    com.restaurant.gateway: INFO

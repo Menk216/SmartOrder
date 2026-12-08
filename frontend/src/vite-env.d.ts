@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_AUTH_API_URL?: string;
-  readonly VITE_CATALOG_API_URL?: string;
-  readonly VITE_ORDER_API_URL?: string;
+  readonly VITE_API_GATEWAY_URL?: string;
+  readonly VITE_REALTIME_URL?: string;
+  readonly VITE_REALTIME_ENABLED?: string;
+  readonly VITE_GOOGLE_CLIENT_ID?: string;
 }
 
 interface ImportMeta {

@@ -5,6 +5,19 @@ spring:
   application:
     name: catalog-table-service
 
+  cache:
+    type: ${CACHE_TYPE:redis}
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: ${REDIS_TIMEOUT:1500ms}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1500ms}
+      lettuce:
+        shutdown-timeout: 100ms
+
   rabbitmq:
     addresses: ${CLOUDAMQP_URL:}
     connection-timeout: 2s
@@ -44,6 +57,11 @@ gemini:
 
 app:
   frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  cache:
+    key-prefix: "${CACHE_KEY_PREFIX:bepviet:}"
+    menu-list-ttl: ${REDIS_MENU_TTL:10m}
+    menu-item-ttl: ${REDIS_MENU_ITEM_TTL:15m}
+    menu-categories-ttl: ${REDIS_MENU_CATEGORIES_TTL:30m}
 
 realtime:
   enabled: ${REALTIME_ENABLED:false}

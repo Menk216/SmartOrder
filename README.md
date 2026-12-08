@@ -17,14 +17,16 @@ Hệ thống phục vụ đầy đủ 4 nhóm đối tượng người dùng:
 
 ## 2. KIẾN TRÚC HỆ THỐNG & CỔNG DỊCH VỤ (PORTS MAPPING)
 
-Hệ thống được tổ chức thành 3 Backend Microservices độc lập và 1 Frontend Client:
+Hệ thống được tổ chức thành cổng định tuyến API Gateway, 3 Backend Microservices độc lập, tầng đệm Redis Cache và 1 Frontend Client:
 
 | Thành phần | Thư mục | Cổng mặc định | Chức năng chính |
 |---|---|---|---|
+| **API Gateway** | `backend/api-gateway` | `8080` | Cổng định tuyến tập trung Spring Cloud Gateway cho toàn bộ REST API & WebSocket, chuẩn hóa lỗi, Correlation ID, CORS và chặn đường dẫn nội bộ |
 | **Auth & User Service** | `backend/auth-user-service` | `8081` | Đăng ký, đăng nhập, Google OAuth2, cấp phát & xác thực JWT Token, quản lý phân quyền |
-| **Catalog & Table Service** | `backend/catalog-table-service` | `8082` | CRUD thực đơn, tải ảnh lên Cloudinary, quản lý bàn ăn, sinh mã QR (Google ZXing), Trợ lý AI gợi ý món ăn |
+| **Catalog & Table Service** | `backend/catalog-table-service` | `8082` | CRUD thực đơn (tích hợp Redis Cache), tải ảnh lên Cloudinary, quản lý bàn ăn, sinh mã QR (Google ZXing), Trợ lý AI gợi ý món ăn |
 | **Booking & Order Service** | `backend/booking-order-service` | `8083` | Đặt bàn, gọi món, cập nhật trạng thái Bếp, thanh toán VNPAY Sandbox (HMAC-SHA512), gửi email HTML qua Gmail SMTP, xuất hóa đơn PDF (OpenPDF), thống kê doanh thu |
-| **Frontend Client** | `frontend` | `5173` | Giao diện người dùng React 19 + TypeScript + Vite + Tailwind CSS với hơn 14 màn hình |
+| **Frontend Client** | `frontend` | `5173` | Giao diện người dùng React 19 + TypeScript + Vite + Tailwind CSS kết nối qua một cổng API Gateway duy nhất |
+| **Tầng đệm bộ nhớ** | Redis 7 | `6379` | Lưu đệm danh sách thực đơn, chi tiết món ăn và danh mục món cho Catalog Service (tự động fallback CSDL nếu Redis tạm gián đoạn) |
 | **Cơ sở dữ liệu Cloud** | TiDB Cloud (Serverless) | `4000` | CSDL MySQL 8.0 Cloud miễn phí (hoặc H2 in-memory chế độ MySQL khi chạy cục bộ) |
 
 ---
@@ -44,9 +46,9 @@ npm run start
 ```
 
 Lệnh trên sẽ tự động:
-1. Giải phóng các cổng `8081`, `8082`, `8083`, `5173` nếu có tiến trình chiếm dụng (`clean-ports.js`).
+1. Giải phóng các cổng `8080`, `8081`, `8082`, `8083`, `5173` nếu có tiến trình chiếm dụng (`clean-ports.js`).
 2. Nạp toàn bộ biến môi trường từ tệp `.env`.
-3. Khởi động đồng thời cả 3 Spring Boot Microservices và máy chủ Frontend Vite.
+3. Khởi động đồng thời API Gateway, cả 3 Spring Boot Microservices và máy chủ Frontend Vite.
 
 Sau khi khởi động xong, mở trình duyệt truy cập: **`http://localhost:5173`**
 
@@ -61,9 +63,9 @@ Hệ thống đã khởi tạo sẵn 3 tài khoản tương ứng với 3 vai tr
 | Vai trò | Tên đăng nhập (`username`) | Mật khẩu (`password`) | Chức năng trải nghiệm |
 |---|---|---|---|
 | **Anonymous** | *(Không cần đăng nhập)* | - | Xem thực đơn, quét mã QR tại bàn, tra cứu bàn trống, AI gợi ý mâm cơm |
-| **Customer** | `customer` | `Customer@123` | Đặt bàn trước, gọi món, thanh toán VNPAY, nhận email xác nhận, tải PDF hóa đơn |
-| **Staff** | `staff` | `Staff@123` | Quản lý sơ đồ bàn nhân viên (`/staff/tables`), màn hình Bếp KDS (`/staff/orders`) |
-| **Admin** | `admin` | `Admin@123` | Quản trị menu tải ảnh Cloudinary (`/admin/menu`), quản lý bàn & QR (`/admin/tables`), thống kê doanh thu (`/admin/stats`), quản trị người dùng (`/admin/users`) |
+| **Customer** | `khachhang` *(hoặc `customer`)* | `123456` | Đặt bàn trước, gọi món, thanh toán VNPAY, nhận email xác nhận, tải PDF hóa đơn |
+| **Staff** | `staff01` *(hoặc `staff`)* | `123456` | Quản lý sơ đồ bàn nhân viên (`/staff/tables`), màn hình Bếp KDS (`/staff/orders`) |
+| **Admin** | `admin` | `123456` | Quản trị menu tải ảnh Cloudinary (`/admin/menu`), quản lý bàn & QR (`/admin/tables`), thống kê doanh thu (`/admin/stats`), quản trị người dùng (`/admin/users`) |
 
 ---
 
@@ -103,14 +105,13 @@ npm run verify
 2. Đăng nhập Vercel, tạo New Project và chọn thư mục `frontend`.
 3. Cấu hình Framework Preset: **Vite**.
 4. Thêm các biến môi trường:
-   - `VITE_AUTH_API_URL`: URL của Service 1 trên Cloud.
-   - `VITE_CATALOG_API_URL`: URL của Service 2 trên Cloud.
-   - `VITE_ORDER_API_URL`: URL của Service 3 trên Cloud.
+   - `VITE_API_GATEWAY_URL`: URL của API Gateway trên Cloud (ví dụ `https://bepviet-api-gateway.up.railway.app/api/v1`).
    - `VITE_GOOGLE_CLIENT_ID`: Client ID Google OAuth2.
 5. Bấm **Deploy**.
 
 ### 7.3. Backend Microservices: Triển khai qua Docker / Railway / Render / Heroku
 Mỗi service đều đã có sẵn tệp `Dockerfile` multi-stage tối ưu:
+- `backend/api-gateway/Dockerfile`
 - `backend/auth-user-service/Dockerfile`
 - `backend/catalog-table-service/Dockerfile`
 - `backend/booking-order-service/Dockerfile`

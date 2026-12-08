@@ -1,5 +1,16 @@
 import axios, { AxiosInstance } from 'axios';
 
+export function resolveGatewayBaseUrl(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) {
+    return '/api/v1';
+  }
+  const normalized = trimmed.replace(/\/+$/, '');
+  return normalized || '/api/v1';
+}
+
+export const API_GATEWAY_BASE_URL = resolveGatewayBaseUrl(import.meta.env.VITE_API_GATEWAY_URL);
+
 export function getOrderRequestError(error: unknown, fallback: string): string {
   if (!axios.isAxiosError<{ message?: unknown; messages?: { reservationTime?: unknown } }>(error)) {
     return fallback;
@@ -44,7 +55,6 @@ const setupInterceptors = (instance: AxiosInstance): AxiosInstance => {
     (response) => response,
     (error) => {
       if (error.response?.status === 401) {
-        // Nếu bị 401 Unauthorized trên các route yêu cầu đăng nhập, có thể xóa token và chuyển hướng
         console.warn('Phiên đăng nhập hết hạn hoặc không hợp lệ.');
       }
       return Promise.reject(error);
@@ -54,26 +64,15 @@ const setupInterceptors = (instance: AxiosInstance): AxiosInstance => {
   return instance;
 };
 
-// Service 1: Auth & User Service (Port 8081)
-export const authApi = setupInterceptors(axios.create({
-  baseURL: import.meta.env.VITE_AUTH_API_URL || '/api/v1',
+// Một điểm truy cập duy nhất qua API Gateway (Port 8080 ở local hoặc VITE_API_GATEWAY_URL trên Cloud)
+export const apiClient = setupInterceptors(axios.create({
+  baseURL: API_GATEWAY_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
 }));
 
-// Service 2: Catalog & Table Service (Port 8082)
-export const catalogApi = setupInterceptors(axios.create({
-  baseURL: import.meta.env.VITE_CATALOG_API_URL || '/api/v1',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-}));
-
-// Service 3: Booking & Order Service (Port 8083)
-export const bookingApi = setupInterceptors(axios.create({
-  baseURL: import.meta.env.VITE_ORDER_API_URL || '/api/v1',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-}));
+// Giữ các tên export theo nghiệp vụ nhưng tất cả đều đi qua cùng 1 API Gateway duy nhất
+export const authApi = apiClient;
+export const catalogApi = apiClient;
+export const bookingApi = apiClient;
