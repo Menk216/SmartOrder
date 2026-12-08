@@ -101,6 +101,9 @@ setConfig('bepviet-api-gateway', {
   CATALOG_SERVICE_URL: 'https://bepviet-catalog-service-525768f2f99c.herokuapp.com',
   BOOKING_SERVICE_URL: 'https://bepviet-booking-service-423e0bd45289.herokuapp.com',
   BOOKING_WS_URL: 'wss://bepviet-booking-service-423e0bd45289.herokuapp.com',
+  JWT_SECRET: env.JWT_SECRET,
+  SPRING_DATA_REDIS_URL: env.SPRING_DATA_REDIS_URL || '',
+  GATEWAY_TRUST_FORWARDED_HEADERS: 'true',
   GATEWAY_ALLOWED_ORIGIN_PATTERNS: 'https://smart-order-psi-ecru.vercel.app,https://smart-order-git-main-zaikamans-projects.vercel.app,https://smart-order-*-zaikamans-projects.vercel.app',
 });
 

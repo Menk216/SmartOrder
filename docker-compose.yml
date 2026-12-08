@@ -163,10 +163,31 @@ services:
       BOOKING_SERVICE_URL: http://booking-order-service:8083
       BOOKING_WS_URL: ws://booking-order-service:8083
       GATEWAY_ALLOWED_ORIGIN_PATTERNS: ${GATEWAY_ALLOWED_ORIGIN_PATTERNS:-*}
+      JWT_SECRET: *user-jwt-secret
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      GATEWAY_JWT_AUTH_ENABLED: ${GATEWAY_JWT_AUTH_ENABLED:-true}
+      GATEWAY_RATE_LIMIT_ENABLED: ${GATEWAY_RATE_LIMIT_ENABLED:-true}
+      GATEWAY_TRUST_FORWARDED_HEADERS: ${GATEWAY_TRUST_FORWARDED_HEADERS:-false}
+      GATEWAY_RATE_LIMIT_REDIS_RETRY_INTERVAL: ${GATEWAY_RATE_LIMIT_REDIS_RETRY_INTERVAL:-15s}
+      GATEWAY_RATE_LIMIT_REPLENISH: ${GATEWAY_RATE_LIMIT_REPLENISH:-30}
+      GATEWAY_RATE_LIMIT_BURST: ${GATEWAY_RATE_LIMIT_BURST:-60}
+      GATEWAY_RATE_LIMIT_AUTH_REPLENISH: ${GATEWAY_RATE_LIMIT_AUTH_REPLENISH:-10}
+      GATEWAY_RATE_LIMIT_AUTH_BURST: ${GATEWAY_RATE_LIMIT_AUTH_BURST:-20}
+      GATEWAY_RATE_LIMIT_AI_REPLENISH: ${GATEWAY_RATE_LIMIT_AI_REPLENISH:-5}
+      GATEWAY_RATE_LIMIT_AI_BURST: ${GATEWAY_RATE_LIMIT_AI_BURST:-10}
+      GATEWAY_RATE_LIMIT_WS_REPLENISH: ${GATEWAY_RATE_LIMIT_WS_REPLENISH:-10}
+      GATEWAY_RATE_LIMIT_WS_BURST: ${GATEWAY_RATE_LIMIT_WS_BURST:-20}
     depends_on:
-      - auth-user-service
-      - catalog-table-service
-      - booking-order-service
+      redis:
+        condition: service_healthy
+      auth-user-service:
+        condition: service_started
+      catalog-table-service:
+        condition: service_started
+      booking-order-service:
+        condition: service_started
 
   frontend:
     build:

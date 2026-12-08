@@ -1,16 +1,12 @@
 package com.restaurant.gateway.exception;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.netty.handler.timeout.ReadTimeoutException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
@@ -19,10 +15,6 @@ import reactor.core.publisher.Mono;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.nio.channels.ClosedChannelException;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -34,7 +26,7 @@ import java.util.concurrent.TimeoutException;
 @Slf4j
 public class GatewayGlobalErrorHandler implements ErrorWebExceptionHandler {
 
-    private final ObjectMapper objectMapper;
+    private final GatewayJsonErrorWriter errorWriter;
 
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {
@@ -70,25 +62,7 @@ public class GatewayGlobalErrorHandler implements ErrorWebExceptionHandler {
         String path = exchange.getRequest().getURI().getRawPath();
         log.error("Lỗi tại API Gateway [{}] trên đường dẫn {}: {}", status.value(), path, ex.getMessage());
 
-        exchange.getResponse().setStatusCode(status);
-        exchange.getResponse().getHeaders().setContentType(new MediaType(MediaType.APPLICATION_JSON, StandardCharsets.UTF_8));
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", status.value());
-        body.put("error", status.getReasonPhrase());
-        body.put("message", message);
-        body.put("path", path);
-
-        byte[] bytes;
-        try {
-            bytes = objectMapper.writeValueAsBytes(body);
-        } catch (JsonProcessingException jsonEx) {
-            bytes = "{\"status\":500,\"message\":\"Gateway Error\"}".getBytes(StandardCharsets.UTF_8);
-        }
-
-        DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(bytes);
-        return exchange.getResponse().writeWith(Mono.just(buffer));
+        return errorWriter.writeError(exchange.getResponse(), path, status, message);
     }
 
     private boolean hasCause(Throwable throwable, Class<? extends Throwable> targetType) {
