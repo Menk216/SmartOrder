@@ -5,6 +5,11 @@ spring:
   application:
     name: booking-order-service
 
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: ${LOADBALANCER_CACHE_TTL:5s}
+
   rabbitmq:
     addresses: ${CLOUDAMQP_URL:}
     connection-timeout: 2s
@@ -46,7 +51,58 @@ jwt:
 
 services:
   catalog:
-    url: ${CATALOG_SERVICE_URL:http://localhost:8082}
+    url: ${CATALOG_SERVICE_URI:http://catalog-table-service}
+    load-balanced: ${CATALOG_LOAD_BALANCED:true}
+    connect-timeout-ms: ${CATALOG_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${CATALOG_READ_TIMEOUT_MS:5000}
+
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+    register-with-eureka: ${EUREKA_REGISTER_WITH_EUREKA:true}
+    fetch-registry: ${EUREKA_FETCH_REGISTRY:true}
+    registry-fetch-interval-seconds: ${EUREKA_REGISTRY_FETCH_INTERVAL_SECONDS:5}
+    initial-instance-info-replication-interval-seconds: 5
+    serviceUrl:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:true}
+    lease-renewal-interval-in-seconds: ${EUREKA_LEASE_RENEWAL_INTERVAL:10}
+    lease-expiration-duration-in-seconds: ${EUREKA_LEASE_EXPIRATION_DURATION:30}
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      catalogService:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: ${CB_CATALOG_SLIDING_WINDOW_SIZE:10}
+        minimumNumberOfCalls: ${CB_CATALOG_MIN_CALLS:5}
+        failureRateThreshold: ${CB_CATALOG_FAILURE_RATE:50}
+        waitDurationInOpenState: ${CB_CATALOG_WAIT_OPEN:10s}
+        permittedNumberOfCallsInHalfOpenState: ${CB_CATALOG_HALF_OPEN_CALLS:3}
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        ignoreExceptions:
+          - java.lang.IllegalArgumentException
+          - org.springframework.web.client.HttpClientErrorException
+  timelimiter:
+    instances:
+      catalogService:
+        timeoutDuration: ${CB_CATALOG_TIMEOUT:5s}
+        cancelRunningFuture: true
+
+management:
+  health:
+    circuitbreakers:
+      enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
 
 vnpay:
   tmn-code: ${VNPAY_TMN_CODE:DEMOV210}

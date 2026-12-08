@@ -24,6 +24,7 @@ import java.util.UUID;
 public class GatewayRequestLoggingFilter implements GlobalFilter, Ordered {
 
     public static final String CORRELATION_ID_HEADER = "X-Correlation-Id";
+    public static final String ORIGINAL_PATH_ATTR = "gateway.originalRequestPath";
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -38,6 +39,7 @@ public class GatewayRequestLoggingFilter implements GlobalFilter, Ordered {
                 .header(CORRELATION_ID_HEADER, correlationId)
                 .build();
         ServerWebExchange mutatedExchange = exchange.mutate().request(mutatedRequest).build();
+        mutatedExchange.getAttributes().put(ORIGINAL_PATH_ATTR, exchange.getRequest().getURI().getRawPath());
 
         // Gắn header vào phản hồi trước khi commit để tránh lỗi chỉ đọc trên WebFlux response
         mutatedExchange.getResponse().beforeCommit(() -> {

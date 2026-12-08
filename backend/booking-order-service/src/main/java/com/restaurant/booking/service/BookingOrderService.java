@@ -3,6 +3,7 @@ package com.restaurant.booking.service;
 import com.restaurant.booking.client.CatalogTableClient;
 import com.restaurant.booking.dto.*;
 import com.restaurant.booking.entity.*;
+import com.restaurant.booking.exception.CatalogServiceUnavailableException;
 import com.restaurant.booking.realtime.OrdersPublisher.OrdersChanged;
 import com.restaurant.booking.repository.ReservationOrderRepository;
 import com.restaurant.booking.repository.TableReservationLockRepository;
@@ -68,6 +69,8 @@ public class BookingOrderService {
             CatalogTableClient.TableInfo tableInfo;
             try {
                 tableInfo = catalogTableClient.getTable(request.getTableId());
+            } catch (CatalogServiceUnavailableException ex) {
+                throw ex;
             } catch (Exception ex) {
                 log.error("Không thể lấy thông tin bàn ăn ID {}: {}", request.getTableId(), ex.getMessage());
                 throw new IllegalArgumentException("Không tìm thấy bàn ăn ID: " + request.getTableId());
@@ -160,8 +163,9 @@ public class BookingOrderService {
             ReservationOrder savedOrder = orderRepository.save(order);
 
             // Cập nhật trạng thái bàn sang RESERVED
+            boolean tableStatusUpdated = false;
             try {
-                catalogTableClient.updateTableStatus(savedOrder.getTableId(), "RESERVED");
+                tableStatusUpdated = catalogTableClient.updateTableStatus(savedOrder.getTableId(), "RESERVED");
             } catch (Exception ex) {
                 log.warn("Không thể cập nhật trạng thái bàn sang RESERVED: {}", ex.getMessage());
             }
@@ -178,7 +182,9 @@ public class BookingOrderService {
             }
 
             events.publishEvent(new OrdersChanged());
-            return toDto(savedOrder);
+            OrderDto dto = toDto(savedOrder);
+            dto.setTableStatusUpdated(tableStatusUpdated);
+            return dto;
         }
     }
 

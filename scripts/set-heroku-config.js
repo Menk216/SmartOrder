@@ -59,6 +59,7 @@ setConfig('bepviet-auth-service', {
   DB_DRIVER: env.AUTH_DB_DRIVER || env.DB_DRIVER,
   JWT_SECRET: env.JWT_SECRET,
   GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
+  EUREKA_CLIENT_ENABLED: 'false',
 });
 
 // 2. Catalog Service
@@ -68,6 +69,7 @@ setConfig('bepviet-catalog-service', {
   DB_PASSWORD: env.CATALOG_DB_PASSWORD !== undefined ? env.CATALOG_DB_PASSWORD : env.DB_PASSWORD,
   DB_DRIVER: env.CATALOG_DB_DRIVER || env.DB_DRIVER,
   JWT_SECRET: env.JWT_SECRET,
+  EUREKA_CLIENT_ENABLED: 'false',
   CLOUDINARY_CLOUD_NAME: env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: env.CLOUDINARY_API_SECRET,
@@ -83,7 +85,9 @@ setConfig('bepviet-booking-service', {
   DB_PASSWORD: env.BOOKING_DB_PASSWORD !== undefined ? env.BOOKING_DB_PASSWORD : env.DB_PASSWORD,
   DB_DRIVER: env.BOOKING_DB_DRIVER || env.DB_DRIVER,
   JWT_SECRET: env.JWT_SECRET,
-  CATALOG_SERVICE_URL: 'https://bepviet-catalog-service-525768f2f99c.herokuapp.com',
+  EUREKA_CLIENT_ENABLED: 'false',
+  CATALOG_LOAD_BALANCED: 'false',
+  CATALOG_SERVICE_URI: 'https://bepviet-catalog-service-525768f2f99c.herokuapp.com',
   VNPAY_TMN_CODE: env.VNPAY_TMN_CODE,
   VNPAY_HASH_SECRET: env.VNPAY_HASH_SECRET,
   VNPAY_PAY_URL: env.VNPAY_PAY_URL,
@@ -97,10 +101,11 @@ setConfig('bepviet-booking-service', {
 // 4. API Gateway Service
 setConfig('bepviet-api-gateway', {
   APP_JAR: 'api-gateway/target/api-gateway-1.0.0.jar',
-  AUTH_SERVICE_URL: 'https://bepviet-auth-service-9d917df9c554.herokuapp.com',
-  CATALOG_SERVICE_URL: 'https://bepviet-catalog-service-525768f2f99c.herokuapp.com',
-  BOOKING_SERVICE_URL: 'https://bepviet-booking-service-423e0bd45289.herokuapp.com',
-  BOOKING_WS_URL: 'wss://bepviet-booking-service-423e0bd45289.herokuapp.com',
+  EUREKA_CLIENT_ENABLED: 'false',
+  AUTH_SERVICE_URI: 'https://bepviet-auth-service-9d917df9c554.herokuapp.com',
+  CATALOG_SERVICE_URI: 'https://bepviet-catalog-service-525768f2f99c.herokuapp.com',
+  BOOKING_SERVICE_URI: 'https://bepviet-booking-service-423e0bd45289.herokuapp.com',
+  BOOKING_WS_URI: 'wss://bepviet-booking-service-423e0bd45289.herokuapp.com',
   JWT_SECRET: env.JWT_SECRET,
   SPRING_DATA_REDIS_URL: env.SPRING_DATA_REDIS_URL || '',
   GATEWAY_TRUST_FORWARDED_HEADERS: 'true',

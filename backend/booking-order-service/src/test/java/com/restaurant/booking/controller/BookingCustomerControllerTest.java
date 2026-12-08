@@ -6,6 +6,7 @@ import com.restaurant.booking.dto.OrderDto;
 import com.restaurant.booking.entity.OrderStatus;
 import com.restaurant.booking.entity.PaymentMethod;
 import com.restaurant.booking.entity.PaymentStatus;
+import com.restaurant.booking.exception.CatalogServiceUnavailableException;
 import com.restaurant.booking.security.JwtAuthenticationFilter;
 import com.restaurant.booking.service.BookingOrderService;
 import org.junit.jupiter.api.DisplayName;
@@ -112,5 +113,33 @@ class BookingCustomerControllerTest {
         mockMvc.perform(get("/api/v1/orders/my"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].orderCode").value("BV2026101701"));
+    }
+
+    @Test
+    @DisplayName("API trả về 503 Service Unavailable khi Catalog Service bị ngắt mạch")
+    @WithMockUser(username = "customer1", roles = "CUSTOMER")
+    void testCreateOrderReturns503WhenCatalogUnavailable() throws Exception {
+        CreateOrderRequest request = CreateOrderRequest.builder()
+                .tableId(1L)
+                .reservationTime(Instant.now().plusSeconds(3600))
+                .partySize(2)
+                .customerName("Nguyễn Văn B")
+                .customerEmail("vanb@gmail.com")
+                .paymentMethod(PaymentMethod.VNPAY)
+                .build();
+
+        when(bookingOrderService.createOrder(anyLong(), any(CreateOrderRequest.class)))
+                .thenThrow(new CatalogServiceUnavailableException(
+                        "Dịch vụ quản lý bàn ăn (Catalog Service) hiện không khả dụng.",
+                        new RuntimeException("CircuitBreaker OPEN")
+                ));
+
+        mockMvc.perform(post("/api/v1/orders")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.error").value("Service Unavailable"));
     }
 }

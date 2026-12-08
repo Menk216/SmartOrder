@@ -62,6 +62,24 @@ services:
       timeout: 5s
       retries: 5
 
+  service-registry:
+    build:
+      context: ./backend
+      dockerfile: service-registry/Dockerfile
+    container_name: service_registry
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    environment:
+      SERVER_PORT: 8761
+      EUREKA_HOSTNAME: service-registry
+      EUREKA_SELF_PRESERVATION: "false"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   auth-user-service:
     build:
       context: ./backend
@@ -77,8 +95,13 @@ services:
       AUTH_DB_USERNAME: restaurant_user
       AUTH_DB_PASSWORD: restaurant_password
       JWT_SECRET: *user-jwt-secret
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+      EUREKA_PREFER_IP_ADDRESS: "true"
     depends_on:
       mysql:
+        condition: service_healthy
+      service-registry:
         condition: service_healthy
 
   catalog-table-service:
@@ -97,6 +120,9 @@ services:
       CATALOG_DB_USERNAME: restaurant_user
       CATALOG_DB_PASSWORD: restaurant_password
       JWT_SECRET: *user-jwt-secret
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+      EUREKA_PREFER_IP_ADDRESS: "true"
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-demo}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
@@ -115,6 +141,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_started
+      service-registry:
+        condition: service_healthy
 
   booking-order-service:
     build:
@@ -133,11 +161,13 @@ services:
       BOOKING_DB_USERNAME: restaurant_user
       BOOKING_DB_PASSWORD: restaurant_password
       JWT_SECRET: *user-jwt-secret
-      CATALOG_SERVICE_URL: http://catalog-table-service:8082
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+      EUREKA_PREFER_IP_ADDRESS: "true"
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-DEMOV210}
       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-RAOEXHYVSDDIIENYWSLDIIZTANXUXZFJ}
       VNPAY_PAY_URL: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
-      VNPAY_RETURN_URL: http://localhost:5173/payment/vnpay-return
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:5173/payment/vnpay-return}
       MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
@@ -147,6 +177,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_started
+      service-registry:
+        condition: service_healthy
 
   api-gateway:
     build:
@@ -158,10 +190,8 @@ services:
       - "8080:8080"
     environment:
       SERVER_PORT: 8080
-      AUTH_SERVICE_URL: http://auth-user-service:8081
-      CATALOG_SERVICE_URL: http://catalog-table-service:8082
-      BOOKING_SERVICE_URL: http://booking-order-service:8083
-      BOOKING_WS_URL: ws://booking-order-service:8083
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://service-registry:8761/eureka/
+      EUREKA_PREFER_IP_ADDRESS: "true"
       GATEWAY_ALLOWED_ORIGIN_PATTERNS: ${GATEWAY_ALLOWED_ORIGIN_PATTERNS:-*}
       JWT_SECRET: *user-jwt-secret
       REDIS_HOST: redis
@@ -181,6 +211,8 @@ services:
       GATEWAY_RATE_LIMIT_WS_BURST: ${GATEWAY_RATE_LIMIT_WS_BURST:-20}
     depends_on:
       redis:
+        condition: service_healthy
+      service-registry:
         condition: service_healthy
       auth-user-service:
         condition: service_started

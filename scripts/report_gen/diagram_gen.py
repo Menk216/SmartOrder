@@ -183,12 +183,21 @@ def generate_architecture_diagram(output_path="docs/report_assets/diagrams/micro
                 arrowprops=dict(arrowstyle="<->,head_width=0.28,head_length=0.35", color="#334155", lw=1.8))
     ax.text(7.50, 7.68, "HTTPS REST API + WebSocket STOMP (/api/v1/realtime) + JWT Bearer", fontsize=8.0, color="#1E293B", fontweight='bold')
 
-    # 2. API GATEWAY LAYER
-    rect_gw = patches.FancyBboxPatch((0.6, 6.25), 13.3, 1.05, boxstyle="round,pad=0.08,rounding_size=0.14",
+    # 2. API GATEWAY & SERVICE DISCOVERY LAYER
+    rect_gw = patches.FancyBboxPatch((0.6, 6.25), 9.2, 1.05, boxstyle="round,pad=0.08,rounding_size=0.14",
                                      edgecolor="#7C3AED", facecolor="#F3E8FF", linewidth=1.5)
     ax.add_patch(rect_gw)
-    ax.text(0.95, 7.02, "API GATEWAY LAYER - api-gateway (:8080) (Spring Cloud Gateway WebFlux)", fontsize=9.5, fontweight='bold', color="#6D28D9")
-    ax.text(0.95, 6.56, "Định tuyến tập trung (/api/v1/** & WebSocket) | InternalPathBlockFilter (chặn /api/v1/internal/**) | X-Correlation-Id | CORS & Global Error Handler", fontsize=7.6, color="#4C1D95")
+    ax.text(0.95, 7.02, "API GATEWAY LAYER - api-gateway (:8080) (Spring Cloud Gateway WebFlux)", fontsize=9.2, fontweight='bold', color="#6D28D9")
+    ax.text(0.95, 6.56, "lb:// Dynamic Routing | Edge JWT Auth | Redis Rate Limit | Resilience4j CB Fallback | InternalBlock", fontsize=7.0, color="#4C1D95")
+
+    rect_eur = patches.FancyBboxPatch((10.1, 6.25), 3.8, 1.05, boxstyle="round,pad=0.08,rounding_size=0.14",
+                                      edgecolor="#0F766E", facecolor="#CCFBF1", linewidth=1.5)
+    ax.add_patch(rect_eur)
+    ax.text(10.32, 7.02, "SERVICE REGISTRY (:8761)", fontsize=8.8, fontweight='bold', color="#115E59")
+    ax.text(10.32, 6.56, "Netflix Eureka Server\nĐăng ký & Heartbeat 4 Services", fontsize=7.0, color="#134E4A", va='center')
+
+    ax.annotate("", xy=(10.05, 6.77), xytext=(9.85, 6.77),
+                arrowprops=dict(arrowstyle="<->,head_width=0.18,head_length=0.22", color="#0F766E", lw=1.4))
 
     # ARROW GATEWAY -> MICROSERVICES
     for sx_mid in (2.95, 7.25, 11.55):
@@ -216,9 +225,9 @@ def generate_architecture_diagram(output_path="docs/report_assets/diagrams/micro
         ], 5.25),
         ("booking-order-service (:8083)", [
             "Đặt bàn (TableReservationLock)",
-            "WebSocket STOMP Relay + OrdersPub",
-            "InternalTokenProvider (JWT 2m)",
-            "VNPAY HMAC-SHA512 + OpenPDF + Mail"
+            "WebSocket STOMP + OrdersPub",
+            "@LoadBalanced + Resilience4j CB",
+            "InternalTokenProvider + VNPAY/PDF"
         ], 9.55)
     ]
 
@@ -232,9 +241,13 @@ def generate_architecture_diagram(output_path="docs/report_assets/diagrams/micro
             ax.text(sx + 0.18, sy, "- " + feat, fontsize=6.9, color="#1F2937")
             sy -= 0.36
 
-    # Inter-service RestClient arrow (:8083 <-> :8082)
+    # Inter-service RestClient arrow (:8083 <-> :8082) via LoadBalancer + CB
     ax.annotate("", xy=(9.15, 3.95), xytext=(9.55, 3.95),
                 arrowprops=dict(arrowstyle="<->,head_width=0.18,head_length=0.22", color="#B91C1C", lw=1.4))
+
+    # Eureka registration line (Service Registry <-> Microservices)
+    ax.annotate("", xy=(11.9, 5.58), xytext=(11.9, 6.22),
+                arrowprops=dict(arrowstyle="<->,head_width=0.22,head_length=0.28", color="#0F766E", lw=1.4, ls="--"))
 
     # 4. DATABASE PER SERVICE, CACHE, BROKER & EXTERNAL SERVICES LAYER
     rect_db = patches.FancyBboxPatch((0.6, 0.35), 4.25, 1.85, boxstyle="round,pad=0.1,rounding_size=0.15",

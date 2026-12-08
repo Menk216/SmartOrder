@@ -16,6 +16,10 @@ spring:
         shutdown-timeout: 100ms
 
   cloud:
+    loadbalancer:
+      cache:
+        ttl: ${LOADBALANCER_CACHE_TTL:5s}
+
     gateway:
       httpclient:
         connect-timeout: 5000
@@ -48,9 +52,9 @@ spring:
         - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin Vary, RETAIN_FIRST
 
       routes:
-        # Kênh WebSocket STOMP cập nhật thời gian thực tới Booking Service
+        # Kênh WebSocket STOMP cập nhật thời gian thực tới Booking Service qua LoadBalancer
         - id: booking-realtime-ws
-          uri: ${BOOKING_WS_URL:ws://localhost:8083}
+          uri: ${BOOKING_WS_URI:lb:ws://booking-order-service}
           predicates:
             - Path=/api/v1/realtime,/api/v1/realtime/**
           filters:
@@ -63,7 +67,7 @@ spring:
 
         # Service 1A: Endpoint xác thực công khai (giới hạn chặt hơn để chống brute-force/spam đăng ký)
         - id: auth-public-service
-          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          uri: ${AUTH_SERVICE_URI:lb://auth-user-service}
           order: -1
           predicates:
             - Path=/api/v1/auth/**
@@ -74,10 +78,18 @@ spring:
                 redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_AUTH_REPLENISH:10}
                 redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_AUTH_BURST:20}
                 redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: authServiceCircuitBreaker
+                fallbackUri: forward:/fallback/service-unavailable
+                statusCodes:
+                  - 502
+                  - 503
+                  - 504
 
         # Service 1B: Hồ sơ người dùng & Quản trị tài khoản (yêu cầu JWT tại biên)
         - id: auth-user-service
-          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          uri: ${AUTH_SERVICE_URI:lb://auth-user-service}
           predicates:
             - Path=/api/v1/users/**,/api/v1/admin/users,/api/v1/admin/users/**
           filters:
@@ -87,10 +99,18 @@ spring:
                 redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:30}
                 redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:60}
                 redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: authServiceCircuitBreaker
+                fallbackUri: forward:/fallback/service-unavailable
+                statusCodes:
+                  - 502
+                  - 503
+                  - 504
 
         # Service 2A: Trợ lý AI gợi ý thực đơn (giới hạn riêng chống spam làm cạn quota AI)
         - id: catalog-ai-recommend
-          uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+          uri: ${CATALOG_SERVICE_URI:lb://catalog-table-service}
           order: -1
           predicates:
             - Path=/api/v1/menu/ai-recommend
@@ -101,10 +121,18 @@ spring:
                 redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_AI_REPLENISH:5}
                 redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_AI_BURST:10}
                 redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: catalogAiCircuitBreaker
+                fallbackUri: forward:/fallback/service-unavailable
+                statusCodes:
+                  - 502
+                  - 503
+                  - 504
 
-        # Service 2B: Catalog & Table Service (Cổng 8082)
+        # Service 2B: Catalog & Table Service (Cân bằng tải động qua Eureka)
         - id: catalog-table-service
-          uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+          uri: ${CATALOG_SERVICE_URI:lb://catalog-table-service}
           predicates:
             - Path=/api/v1/menu,/api/v1/menu/**,/api/v1/tables,/api/v1/tables/**,/api/v1/admin/menu,/api/v1/admin/menu/**,/api/v1/admin/tables,/api/v1/admin/tables/**,/api/v1/staff/tables,/api/v1/staff/tables/**
           filters:
@@ -114,10 +142,18 @@ spring:
                 redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:30}
                 redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:60}
                 redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: catalogServiceCircuitBreaker
+                fallbackUri: forward:/fallback/service-unavailable
+                statusCodes:
+                  - 502
+                  - 503
+                  - 504
 
-        # Service 3: Booking & Order Service (Cổng 8083)
+        # Service 3: Booking & Order Service (Cân bằng tải động qua Eureka)
         - id: booking-order-service
-          uri: ${BOOKING_SERVICE_URL:http://localhost:8083}
+          uri: ${BOOKING_SERVICE_URI:lb://booking-order-service}
           predicates:
             - Path=/api/v1/orders,/api/v1/orders/**,/api/v1/payments,/api/v1/payments/**,/api/v1/staff/orders,/api/v1/staff/orders/**,/api/v1/admin/statistics,/api/v1/admin/statistics/**
           filters:
@@ -127,6 +163,67 @@ spring:
                 redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH:30}
                 redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST:60}
                 redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: bookingServiceCircuitBreaker
+                fallbackUri: forward:/fallback/service-unavailable
+                statusCodes:
+                  - 502
+                  - 503
+                  - 504
+
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+    register-with-eureka: ${EUREKA_REGISTER_WITH_EUREKA:true}
+    fetch-registry: ${EUREKA_FETCH_REGISTRY:true}
+    registry-fetch-interval-seconds: ${EUREKA_REGISTRY_FETCH_INTERVAL_SECONDS:5}
+    initial-instance-info-replication-interval-seconds: 5
+    serviceUrl:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:true}
+    lease-renewal-interval-in-seconds: ${EUREKA_LEASE_RENEWAL_INTERVAL:10}
+    lease-expiration-duration-in-seconds: ${EUREKA_LEASE_EXPIRATION_DURATION:30}
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: ${GATEWAY_CB_SLIDING_WINDOW_SIZE:10}
+        minimumNumberOfCalls: ${GATEWAY_CB_MIN_CALLS:5}
+        failureRateThreshold: ${GATEWAY_CB_FAILURE_RATE:50}
+        waitDurationInOpenState: ${GATEWAY_CB_WAIT_OPEN:10s}
+        permittedNumberOfCallsInHalfOpenState: ${GATEWAY_CB_HALF_OPEN_CALLS:3}
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+    instances:
+      authServiceCircuitBreaker:
+        baseConfig: default
+      catalogServiceCircuitBreaker:
+        baseConfig: default
+      catalogAiCircuitBreaker:
+        baseConfig: default
+      bookingServiceCircuitBreaker:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: ${GATEWAY_CB_TIMEOUT:15s}
+        cancelRunningFuture: true
+    instances:
+      authServiceCircuitBreaker:
+        baseConfig: default
+      catalogServiceCircuitBreaker:
+        baseConfig: default
+      catalogAiCircuitBreaker:
+        timeoutDuration: ${GATEWAY_CB_AI_TIMEOUT:30s}
+        cancelRunningFuture: true
+      bookingServiceCircuitBreaker:
+        timeoutDuration: ${GATEWAY_CB_BOOKING_TIMEOUT:20s}
+        cancelRunningFuture: true
 
 jwt:
   secret: ${JWT_SECRET:DoAnJ2EE_SuperSecretKey_For_Jwt_Authentication_2026_Minimum32Bytes}
@@ -143,6 +240,8 @@ management:
   health:
     redis:
       enabled: ${GATEWAY_HEALTH_REDIS_ENABLED:false}
+    circuitbreakers:
+      enabled: true
   endpoints:
     web:
       exposure:

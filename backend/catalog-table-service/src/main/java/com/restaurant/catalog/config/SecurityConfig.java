@@ -44,7 +44,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/menu/ai-recommend").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/tables/**").permitAll()
                         .requestMatchers("/api/v1/internal/**").hasRole("INTERNAL_BOOKING")
-                        .requestMatchers("/h2-console/**").permitAll()
+                        .requestMatchers("/h2-console/**", "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // Endpoint nhân viên và nội bộ cập nhật trạng thái bàn
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("STAFF", "ADMIN")
                         // Endpoint quản trị Admin

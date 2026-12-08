@@ -3,6 +3,7 @@ FROM maven:3.9-eclipse-temurin-17 AS builder
 WORKDIR /build
 
 COPY pom.xml .
+COPY service-registry/pom.xml service-registry/
 COPY api-gateway/pom.xml api-gateway/
 COPY auth-user-service/pom.xml auth-user-service/
 COPY catalog-table-service/pom.xml catalog-table-service/

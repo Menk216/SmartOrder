@@ -50,43 +50,85 @@ jobs:
         run: npm run verify
 
   # ==============================================================================
-  # GIAI ĐOẠN 2: CONTINUOUS DEPLOYMENT (CD) - AUTOMATED CLOUD DEPLOYMENT
+  # GIAI ĐOẠN 2: CONTINUOUS DEPLOYMENT (CD) - ORACLE CLOUD VM (DOCKER COMPOSE + EUREKA)
   # ==============================================================================
-  deploy-heroku:
-    name: "Deploy Microservices to Heroku Cloud"
+  deploy-oracle:
+    name: "Deploy Full Stack to Oracle Cloud VM"
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-oracle-${{ github.ref }}
+      cancel-in-progress: false
 
     steps:
-      - name: "1. Checkout repository with full history"
+      - name: "1. Checkout latest main branch"
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: "2. Configure Git User for Deployment"
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: "3. Deploy microservices"
+      - name: "2. Configure SSH key and known_hosts"
         env:
-          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          ORACLE_VM_HOST: ${{ secrets.ORACLE_VM_HOST }}
+          ORACLE_VM_SSH_KEY: ${{ secrets.ORACLE_VM_SSH_KEY }}
         run: |
           set -euo pipefail
-          git config --local credential.https://git.heroku.com.helper '!f() { if [ "$1" = get ]; then printf "username=_\npassword=%s\n" "$HEROKU_API_KEY"; fi; }; f'
-          # Booking phải phát JWT nội bộ trước khi Catalog bắt đầu yêu cầu token này.
-          for app in bepviet-auth-service bepviet-booking-service bepviet-catalog-service bepviet-api-gateway; do
-            echo "Deploying backend subtree to $app..."
-            git subtree push --prefix backend "https://git.heroku.com/$app.git" main
-          done
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$ORACLE_VM_SSH_KEY" | tr -d '\r' > ~/.ssh/oracle_deploy_key
+          chmod 600 ~/.ssh/oracle_deploy_key
+          ssh-keyscan -H "$ORACLE_VM_HOST" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
 
-      - name: "4. Deployment Summary"
+      - name: "3. Sync source code to Oracle VM (preserving .env)"
+        env:
+          ORACLE_VM_HOST: ${{ secrets.ORACLE_VM_HOST }}
+          ORACLE_VM_USER: ${{ secrets.ORACLE_VM_USER }}
         run: |
-          echo "=========================================================="
-          echo "ALL 4 BACKEND MICROSERVICES SUCCESSFULLY DEPLOYED TO CLOUD"
-          echo "1. API Gateway:     https://bepviet-api-gateway-c066e8cda8fa.herokuapp.com"
-          echo "2. Auth Service:    https://bepviet-auth-service-9d917df9c554.herokuapp.com"
-          echo "3. Catalog Service: https://bepviet-catalog-service-525768f2f99c.herokuapp.com"
-          echo "4. Booking Service: https://bepviet-booking-service-423e0bd45289.herokuapp.com"
-          echo "=========================================================="
+          set -euo pipefail
+          rsync -azc --delete \
+            --filter='P .env' \
+            --exclude='.env' \
+            --exclude='.git/' \
+            --exclude='target/' \
+            --exclude='node_modules/' \
+            --exclude='dist/' \
+            -e "ssh -i ~/.ssh/oracle_deploy_key -o StrictHostKeyChecking=yes" \
+            docker-compose.yml .dockerignore backend frontend \
+            "${ORACLE_VM_USER}@${ORACLE_VM_HOST}:~/SmartOrder/"
+
+      - name: "4. Rebuild and restart containers on Oracle VM"
+        env:
+          ORACLE_VM_HOST: ${{ secrets.ORACLE_VM_HOST }}
+          ORACLE_VM_USER: ${{ secrets.ORACLE_VM_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/oracle_deploy_key -o StrictHostKeyChecking=yes "${ORACLE_VM_USER}@${ORACLE_VM_HOST}" << 'EOF'
+            set -euo pipefail
+            cd ~/SmartOrder
+            sudo docker compose up -d --build --remove-orphans
+            sudo docker image prune -f
+            sudo docker compose ps
+          EOF
+
+      - name: "5. Verify Eureka Registry, API Gateway, and Frontend"
+        env:
+          ORACLE_VM_HOST: ${{ secrets.ORACLE_VM_HOST }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 24); do
+            apps_json=$(curl -fsS -H "Accept: application/json" "http://${ORACLE_VM_HOST}:8761/eureka/apps" || true)
+            if echo "$apps_json" | grep -q "API-GATEWAY" \
+              && echo "$apps_json" | grep -q "AUTH-USER-SERVICE" \
+              && echo "$apps_json" | grep -q "CATALOG-TABLE-SERVICE" \
+              && echo "$apps_json" | grep -q "BOOKING-ORDER-SERVICE"; then
+              echo "All 4 services registered in Eureka."
+              break
+            fi
+            if [ "$i" -eq 24 ]; then
+              echo "Timed out waiting for all services to register in Eureka."
+              exit 1
+            fi
+            sleep 5
+          done
+          curl -fsS "http://${ORACLE_VM_HOST}:8080/actuator/health" | grep -q '"UP"'
+          curl -fsS -o /dev/null "http://${ORACLE_VM_HOST}:5173"
+          echo "Oracle Cloud deployment verified successfully."

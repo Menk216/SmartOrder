@@ -80,10 +80,13 @@ class ApiGatewayApplicationTest {
 
     @DynamicPropertySource
     static void configureGatewayRoutes(DynamicPropertyRegistry registry) {
-        registry.add("AUTH_SERVICE_URL", () -> "http://localhost:" + authServer.getAddress().getPort());
-        registry.add("CATALOG_SERVICE_URL", () -> "http://localhost:" + catalogServer.getAddress().getPort());
-        registry.add("BOOKING_SERVICE_URL", () -> "http://localhost:" + bookingServer.getAddress().getPort());
-        registry.add("BOOKING_WS_URL", () -> "ws://localhost:" + bookingServer.getAddress().getPort());
+        registry.add("eureka.client.enabled", () -> "false");
+        registry.add("spring.cloud.discovery.client.simple.instances.auth-user-service[0].uri",
+                () -> "http://127.0.0.1:" + authServer.getAddress().getPort());
+        registry.add("spring.cloud.discovery.client.simple.instances.catalog-table-service[0].uri",
+                () -> "http://127.0.0.1:" + catalogServer.getAddress().getPort());
+        registry.add("spring.cloud.discovery.client.simple.instances.booking-order-service[0].uri",
+                () -> "http://127.0.0.1:" + bookingServer.getAddress().getPort());
         registry.add("JWT_SECRET", () -> TEST_JWT_SECRET);
         registry.add("REDIS_TIMEOUT", () -> "200ms");
         registry.add("REDIS_CONNECT_TIMEOUT", () -> "200ms");
@@ -559,7 +562,8 @@ class ApiGatewayApplicationTest {
             try (ServerSocket socket = new ServerSocket(0)) {
                 closedPort = socket.getLocalPort();
             }
-            registry.add("CATALOG_SERVICE_URL", () -> "http://127.0.0.1:" + closedPort);
+            registry.add("spring.cloud.discovery.client.simple.instances.catalog-table-service[0].uri",
+                    () -> "http://127.0.0.1:" + closedPort);
         }
 
         @Test
@@ -574,6 +578,117 @@ class ApiGatewayApplicationTest {
                     .jsonPath("$.status").isEqualTo(503)
                     .jsonPath("$.path").isEqualTo("/api/v1/menu")
                     .jsonPath("$.message").isNotEmpty();
+        }
+    }
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+    @DisplayName("Cân bằng tải nhiều instance qua lb:// và ngắt mạch Circuit Breaker")
+    class LoadBalancerAndCircuitBreakerTests {
+
+        private static HttpServer catalogInstance1;
+        private static HttpServer catalogInstance2;
+        private static HttpServer failingAuthServer;
+
+        private static final AtomicInteger instance1Hits = new AtomicInteger();
+        private static final AtomicInteger instance2Hits = new AtomicInteger();
+        private static final AtomicInteger failingAuthHits = new AtomicInteger();
+
+        @Autowired
+        private WebTestClient lbWebClient;
+
+        @BeforeAll
+        static void startMultiInstances() throws IOException {
+            catalogInstance1 = createStubServer("catalog-instance-1", instance1Hits);
+            catalogInstance2 = createStubServer("catalog-instance-2", instance2Hits);
+            failingAuthServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            failingAuthServer.createContext("/", exchange -> {
+                failingAuthHits.incrementAndGet();
+                byte[] body = "{\"status\":503}".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(503, body.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(body);
+                }
+            });
+            failingAuthServer.start();
+        }
+
+        @AfterAll
+        static void stopMultiInstances() {
+            if (catalogInstance1 != null) {
+                catalogInstance1.stop(0);
+            }
+            if (catalogInstance2 != null) {
+                catalogInstance2.stop(0);
+            }
+            if (failingAuthServer != null) {
+                failingAuthServer.stop(0);
+            }
+        }
+
+        @DynamicPropertySource
+        static void configureMultiInstanceRoutes(DynamicPropertyRegistry registry) {
+            registry.add("spring.cloud.discovery.client.simple.instances.catalog-table-service[0].uri",
+                    () -> "http://127.0.0.1:" + catalogInstance1.getAddress().getPort());
+            registry.add("spring.cloud.discovery.client.simple.instances.catalog-table-service[1].uri",
+                    () -> "http://127.0.0.1:" + catalogInstance2.getAddress().getPort());
+            registry.add("spring.cloud.discovery.client.simple.instances.auth-user-service[0].uri",
+                    () -> "http://127.0.0.1:" + failingAuthServer.getAddress().getPort());
+            registry.add("GATEWAY_CB_MIN_CALLS", () -> "3");
+            registry.add("GATEWAY_CB_SLIDING_WINDOW_SIZE", () -> "4");
+            registry.add("GATEWAY_CB_FAILURE_RATE", () -> "50");
+            registry.add("GATEWAY_CB_WAIT_OPEN", () -> "30s");
+        }
+
+        @Test
+        @DisplayName("Phân phối tải đều qua nhiều instance của catalog-table-service")
+        void loadBalancesAcrossMultipleCatalogInstances() {
+            instance1Hits.set(0);
+            instance2Hits.set(0);
+
+            for (int i = 0; i < 4; i++) {
+                lbWebClient.get()
+                        .uri("/api/v1/menu")
+                        .exchange()
+                        .expectStatus().isOk();
+            }
+
+            assertTrue(instance1Hits.get() >= 1, "Instance 1 phải nhận được request từ LoadBalancer");
+            assertTrue(instance2Hits.get() >= 1, "Instance 2 phải nhận được request từ LoadBalancer");
+            assertEquals(4, instance1Hits.get() + instance2Hits.get());
+        }
+
+        @Test
+        @DisplayName("Mở Circuit Breaker sau các lỗi liên tiếp và trả fallback 503 mà không gọi downstream")
+        void opensCircuitBreakerOnRepeatedFailures() {
+            failingAuthHits.set(0);
+
+            // 3 request lỗi 503 vượt ngưỡng minimumNumberOfCalls=3 -> chuyển sang trạng thái OPEN
+            for (int i = 0; i < 3; i++) {
+                lbWebClient.post()
+                        .uri("/api/v1/auth/login")
+                        .exchange()
+                        .expectStatus().isEqualTo(503)
+                        .expectBody()
+                        .jsonPath("$.status").isEqualTo(503)
+                        .jsonPath("$.path").isEqualTo("/api/v1/auth/login");
+            }
+            int hitsBeforeOpen = failingAuthHits.get();
+            assertEquals(3, hitsBeforeOpen);
+
+            // Request thứ 4 bị Circuit Breaker chặn ngay tại Gateway, không gọi xuống downstream
+            lbWebClient.post()
+                    .uri("/api/v1/auth/login")
+                    .exchange()
+                    .expectStatus().isEqualTo(503)
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(503)
+                    .jsonPath("$.path").isEqualTo("/api/v1/auth/login")
+                    .jsonPath("$.message").value(msg -> assertTrue(msg.toString().contains("Circuit Breaker OPEN")));
+
+            assertEquals(hitsBeforeOpen, failingAuthHits.get(),
+                    "Khi Circuit Breaker đang OPEN không được phép chuyển tiếp request xuống downstream");
         }
     }
 }

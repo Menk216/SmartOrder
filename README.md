@@ -98,23 +98,23 @@ npm run verify
 ### 7.1. Database Cloud: TiDB Cloud Serverless (Database per Service)
 - Đăng ký tài khoản miễn phí tại `https://tidbcloud.com`
 - Tạo 3 Cluster Serverless độc lập (tách riêng Database cho từng Microservice: `auth_db`, `catalog_db`, `booking_db`) hoặc chạy tách schema riêng trên MySQL 8.0 (`docker-compose.yml` dùng `backend/mysql/init-dbs.sql`).
-- Điền các biến `AUTH_DB_URL`/`AUTH_DB_USERNAME`/`AUTH_DB_PASSWORD`, `CATALOG_DB_*` và `BOOKING_DB_*` vào tệp `.env` (khi deploy Heroku, mỗi app nhận `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` riêng qua `scripts/set-heroku-config.js`).
+- Điền các biến `AUTH_DB_URL`/`AUTH_DB_USERNAME`/`AUTH_DB_PASSWORD`, `CATALOG_DB_*` và `BOOKING_DB_*` vào tệp `.env`.
 
 ### 7.2. Frontend: Triển khai lên Vercel
 1. Đẩy mã nguồn lên GitHub.
 2. Đăng nhập Vercel, tạo New Project và chọn thư mục `frontend`.
 3. Cấu hình Framework Preset: **Vite**.
 4. Thêm các biến môi trường:
-   - `VITE_API_GATEWAY_URL`: URL của API Gateway trên Cloud (ví dụ `https://bepviet-api-gateway.up.railway.app/api/v1`).
+   - `VITE_API_GATEWAY_URL`: URL của API Gateway trên Oracle Cloud VM (ví dụ `http://<ORACLE_VM_HOST>:8080/api/v1`).
    - `VITE_GOOGLE_CLIENT_ID`: Client ID Google OAuth2.
 5. Bấm **Deploy**.
 
-### 7.3. Backend Microservices: Triển khai qua Docker / Railway / Render / Heroku
-Mỗi service đều đã có sẵn tệp `Dockerfile` multi-stage tối ưu:
-- `backend/api-gateway/Dockerfile`
-- `backend/auth-user-service/Dockerfile`
-- `backend/catalog-table-service/Dockerfile`
-- `backend/booking-order-service/Dockerfile`
-- `backend/Procfile`
+### 7.3. Backend Microservices: Triển khai lên Oracle Cloud VM qua Docker Compose & CI/CD
+Toàn bộ 9 container (`service-registry`, `api-gateway`, `auth-user-service`, `catalog-table-service`, `booking-order-service`, `frontend`, `mysql`, `redis`, `rabbitmq`) được đóng gói qua `docker-compose.yml` cùng Dockerfile của từng dịch vụ:
+- `backend/service-registry/Dockerfile` (Eureka `:8761`)
+- `backend/api-gateway/Dockerfile` (`:8080`)
+- `backend/auth-user-service/Dockerfile` (`:8081`)
+- `backend/catalog-table-service/Dockerfile` (`:8082`)
+- `backend/booking-order-service/Dockerfile` (`:8083`)
 
-Từng service có thể triển khai độc lập lên Railway hoặc Render bằng cách liên kết kho lưu trữ (repository) và chọn Dockerfile tương ứng, sau đó gán các biến môi trường từ tệp `.env`.
+Khi đẩy code lên nhánh `main`, pipeline `.github/workflows/ci-cd.yml` tự động chạy `npm run verify` (`25` bộ test BE + `3` bộ test FE), đồng bộ mã nguồn lên **Oracle Cloud VM** qua `rsync`, chạy `docker compose up -d --build --remove-orphans`, và kiểm tra đủ `4` dịch vụ đăng ký trên Eureka `:8761/eureka/apps` cùng Gateway `/actuator/health`.

@@ -105,18 +105,23 @@ hạng các món bán chạy nhất."
 Lời thoại:
 "Về thiết kế hệ thống, sơ đồ đi từ trái sang phải theo bốn lớp. Phía Client là React
 19 SPA chỉ gọi qua một điểm truy cập duy nhất là Spring Cloud API Gateway cổng 8080;
-Gateway đảm nhận định tuyến REST, chuyển tiếp WebSocket STOMP và dùng
-InternalPathBlockFilter để chặn đường dẫn nội bộ từ bên ngoài.
-Phía sau là 3 Microservices Spring Boot 3.4:
+Gateway kết nối tới Netflix Eureka Service Registry cổng 8761 để định tuyến động lb://
+(loại bỏ URL tĩnh), đồng thời đảm nhận chuyển tiếp WebSocket STOMP, xác thực JWT và quyền
+ADMIN/STAFF ngay tại biên (JwtAuthenticationGatewayFilter), giới hạn tần suất bằng
+Redis Rate Limiter chịu lỗi mềm (30/10/5 req/s, tự fallback local bucket khi Redis
+bận), bảo vệ ngắt mạch bằng Resilience4j Circuit Breaker (chuyển về GatewayFallbackController
+trả HTTP 503/504) và dùng InternalPathBlockFilter để chặn đường dẫn nội bộ từ bên ngoài.
+Phía sau là 3 Microservices Spring Boot 3.4 cùng đăng ký heartbeat vào Eureka :8761:
 - Cổng 8081 auth-user-service xử lý bảo mật Spring Security 6, Google OAuth2 và cấp
   JWT HS256 để hai service kia giải mã Stateless.
 - Cổng 8082 catalog-table-service quản lý thực đơn, bàn ăn, tích hợp Redis 7 cache
   thực đơn (TTL 10 phút, tự fallback khi Redis bận), Cloudinary, ZXing và Gemini AI.
 - Cổng 8083 booking-order-service xử lý đặt bàn, khóa chống trùng, Bếp KDS đẩy sự
-  kiện qua RabbitMQ STOMP, VNPAY và xuất PDF; đồng thời gọi sang 8082 qua RestClient
-  kèm JWT nội bộ 2 phút từ InternalTokenProvider để lấy đơn giá gốc và cập nhật trạng thái bàn."
-[Chỉ theo đúng hướng mũi tên: Client -> API Gateway -> 3 Microservices -> đường dọc
-nội bộ -> cột CSDL, Redis/RabbitMQ và Bên thứ ba.]
+  kiện qua RabbitMQ STOMP, VNPAY và xuất PDF; đồng thời gọi sang catalog-table-service
+  qua @LoadBalanced RestClient bọc Resilience4j Circuit Breaker kèm JWT nội bộ 2 phút từ
+  InternalTokenProvider để lấy đơn giá gốc và cập nhật trạng thái bàn an toàn."
+[Chỉ theo đúng hướng mũi tên: Client -> API Gateway <-> Eureka (:8761) -> 3 Microservices
+-> đường dọc nội bộ -> cột CSDL, Redis/RabbitMQ và Bên thứ ba.]
 
 --- Slide 11 — 06 / CƠ SỞ DỮ LIỆU: Mô hình Database per Service & ERD (03:10–03:25) ---
 Lời thoại:
@@ -128,24 +133,27 @@ còn đường nét liền 1:N Cascade giữa reservation_orders và order_items
 booking_db, có lưu snapshot đơn giá tại thời điểm đặt."
 [Chỉ nhanh vào 3 đường nét đứt liên-service và đường đỏ Cascade Delete.]
 
---- Slide 12 — 07 / TRIỂN KHAI: Mô hình Docker Compose 8 Containers (03:25–03:45) ---
+--- Slide 12 — 07 / TRIỂN KHAI: Oracle Cloud VM & Docker Compose 9 Containers (03:25–03:45) ---
 Lời thoại:
-"Về triển khai, file docker-compose.yml đóng gói 8 container trên mạng bridge nội bộ
+"Về triển khai, file docker-compose.yml đóng gói 9 container trên mạng bridge nội bộ
 cùng 3 named volume bền vững. Bên ngoài chỉ mở duy nhất hai cổng công khai là 5173
-cho Nginx Frontend và 8080 cho API Gateway; cả ba backend service kết nối tới 3
-database tách biệt (auth_db, catalog_db, booking_db) khởi tạo qua init-dbs.sql trên
-MySQL 8.0, cùng Redis 7 và RabbitMQ 4.3 cô lập bên trong. Khi đưa lên Cloud Heroku,
-mỗi service trỏ về 1 cụm TiDB Cloud Serverless SSL riêng (khu vực Tokyo) thông qua bộ
-biến AUTH_DB_*, CATALOG_DB_* và BOOKING_DB_*."
-[Chỉ vào 2 nhãn PUBLIC (:5173, :8080), 3 BE expose nội bộ và 3 khối hạ tầng bên dưới.]
+cho Nginx Frontend và 8080 cho API Gateway; ở bên trong, cả 4 ứng dụng Gateway và 3
+Microservice đăng ký vào Service Registry cổng 8761 (Eureka), đồng thời 3 backend service
+kết nối tới 3 database tách biệt (auth_db, catalog_db, booking_db) khởi tạo qua
+init-dbs.sql trên MySQL 8.0, cùng Redis 7 và RabbitMQ 4.3 cô lập bên trong. Trên môi
+trường thực tế, GitHub Actions CI/CD tự động đóng gói và triển khai toàn bộ cụm
+container này lên Oracle Cloud VM kết hợp 3 cụm TiDB Cloud Serverless SSL riêng (khu
+vực Tokyo) thông qua bộ biến AUTH_DB_*, CATALOG_DB_* và BOOKING_DB_*."
+[Chỉ vào 2 nhãn PUBLIC (:5173, :8080), Eureka (:8761), 3 BE expose nội bộ và 3 khối hạ tầng bên dưới.]
 
 --- Slide 13 — 08 / CÔNG NGHỆ & ĐÁNH GIÁ: Giá trị & Hạn chế thực tế (03:45–04:00) ---
 Lời thoại:
-"Slide 13 tổng hợp vai trò các công nghệ đã áp dụng cùng 20 bộ test Backend JUnit 5 và
-3 bộ test Frontend. Các hạn chế kiến trúc trước đây như thiếu API Gateway, Redis hay
-đẩy dữ liệu KDS real-time đều đã được nhóm hoàn thiện. Hiện tại còn 4 điểm giới hạn
-thực tế: dữ liệu vẫn ở mức demo chưa stress test tải lớn, mới phục vụ một chi nhánh,
-chưa có native mobile app Flutter và chưa áp dụng machine learning dự báo nguyên liệu."
+"Slide 13 tổng hợp vai trò các công nghệ đã áp dụng cùng 25 bộ test Backend JUnit 5 và
+3 bộ test Frontend (28 bộ test). Các hạn chế kiến trúc trước đây như URL tĩnh, thiếu API
+Gateway, Service Discovery, Circuit Breaker, Edge JWT Auth, Rate Limiting, Redis hay
+đẩy KDS real-time đều đã được hoàn thiện. Hiện tại còn 4 điểm giới hạn thực tế: dữ liệu
+vẫn ở mức demo chưa stress test tải lớn, mới phục vụ một chi nhánh, chưa có native mobile
+app Flutter và chưa áp dụng machine learning dự báo nguyên liệu."
 [Không đọc từng ô trong bảng; nhấn mạnh các nâng cấp mới và 4 hạn chế thực tế.]
 
 --- Slide 14 — 09 / PHÂN CÔNG ĐÓNG GÓP: Đồng đều 33.3% / thành viên (04:00–04:10) ---
@@ -269,19 +277,19 @@ III. CHUẨN BỊ TRƯỚC KHI BÁO CÁO (KHÔNG TRÌNH CHIẾU)
 --------------------------------------------------------------------------------
 Cách 1 — Chạy trực tiếp bằng script monorepo (từ d:\DoAnJ2EE):
   npm start
-  (Lệnh chạy concurrently 5 tiến trình: GATEWAY :8080, AUTH :8081, CATALOG :8082,
-  BOOKING :8083, FRONTEND :5173, tự nạp biến môi trường từ file .env.)
+  (Lệnh chạy concurrently 6 tiến trình: REGISTRY :8761, GATEWAY :8080, AUTH :8081,
+  CATALOG :8082, BOOKING :8083, FRONTEND :5173, tự nạp biến môi trường từ file .env.)
 
-Cách 2 — Chạy toàn bộ 8 container qua Docker Compose (từ d:\DoAnJ2EE):
+Cách 2 — Chạy toàn bộ 9 container qua Docker Compose (từ d:\DoAnJ2EE):
   docker compose up --build -d
   docker compose ps
-  (Kiểm tra mysql & redis healthy, rabbitmq chạy -> 3 backend lên -> api-gateway
-  :8080 -> restaurant_frontend :5173.)
+  (Kiểm tra service-registry :8761, mysql & redis healthy, rabbitmq chạy -> 3 backend
+  lên -> api-gateway :8080 -> restaurant_frontend :5173.)
 
 Kiểm tra nhanh trước giờ G:
 - Bảo đảm dữ liệu chuẩn từ data.sql (166 lệnh sạch: 5 users, 10 bàn, 22 món, 25 đơn,
   100 chi tiết món) đã được nạp đầy đủ, không lẫn dữ liệu test lỗi.
-- Chạy `npm run verify` trước ở nhà để chắc chắn toàn bộ 20 bộ Test Backend + 3 bộ
+- Chạy `npm run verify` trước ở nhà để chắc chắn toàn bộ 25 bộ Test Backend + 3 bộ
   Test Frontend và build đều xanh.
 
 2. Mở sẵn các môi trường đăng nhập (4 cửa sổ / browser profile tách biệt)
@@ -332,13 +340,13 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
 
 | Nghiệp vụ           | Frontend (`frontend/src/`)                  | Backend (`backend/`)                                                                 |
 |---------------------|---------------------------------------------|--------------------------------------------------------------------------------------|
-| API Gateway (:8080) | `api/client.ts`                             | `api-gateway/.../ApiGatewayApplication.java`, `filter/InternalPathBlockFilter.java`, `filter/GatewayRequestLoggingFilter.java`, `exception/GatewayGlobalErrorHandler.java`, `resources/application.yml` |
+| Service Discovery & API Gateway (:8761/:8080) | `api/client.ts` | `service-registry/.../ServiceRegistryApplication.java`, `api-gateway/.../ApiGatewayApplication.java`, `controller/GatewayFallbackController.java`, `security/JwtAuthenticationGatewayFilter.java`, `security/GatewayJwtService.java`, `ratelimit/ResilientRedisRateLimiter.java`, `ratelimit/ClientRateLimitKeyResolver.java`, `filter/InternalPathBlockFilter.java`, `filter/GatewayRequestLoggingFilter.java`, `exception/GatewayGlobalErrorHandler.java`, `resources/application.yml` |
 | Xác thực JWT/OAuth2 | `pages/public/LoginPage.tsx`, `store/useAuthStore.ts` | `auth-user-service/.../controller/AuthController.java`, `service/AuthService.java`, `security/JwtService.java`, `service/impl/GoogleTokenVerifierServiceImpl.java` |
 | Thực đơn & Redis    | `pages/public/PublicMenuPage.tsx`, `pages/public/QrTableOrderPage.tsx` | `catalog-table-service/.../controller/PublicMenuController.java`, `service/MenuService.java`, `config/RedisCacheConfig.java`, `config/ResilientRedisCacheErrorHandler.java` |
 | Real-time STOMP/MQ  | `api/useRealtimeData.ts`, `components/common/RealtimeStatus.tsx` | `booking-order-service/.../realtime/RealtimeWebSocketConfig.java`, `OrdersPublisher.java`, `RealtimeStompAccess.java` & `catalog-table-service/.../realtime/TablesPublisher.java` |
 | AI Gemini gợi ý món | `components/common/AiFoodAssistantModal.tsx`| `catalog-table-service/.../controller/AiRecommendationController.java`, `service/AiRecommendationService.java` |
 | Đặt bàn & Khóa bàn  | `pages/customer/BookingAndOrderPage.tsx`, `components/common/CartDrawer.tsx` | `booking-order-service/.../controller/BookingOrderController.java`, `service/BookingOrderService.java`, `entity/TableReservationLock.java` |
-| Giao tiếp nội bộ    | (Server-to-Server, Gateway chặn ngoài)      | `booking-order-service/.../client/CatalogTableClient.java`, `security/InternalTokenProvider.java` -> `catalog-table-service/.../controller/InternalTableController.java` |
+| Giao tiếp nội bộ    | (Server-to-Server, Gateway chặn ngoài)      | `booking-order-service/.../config/RestClientConfig.java`, `client/CatalogTableClient.java`, `exception/CatalogServiceUnavailableException.java`, `security/InternalTokenProvider.java` -> `catalog-table-service/.../controller/InternalTableController.java` |
 | VNPAY (HMAC & IPN)  | `pages/customer/VnPayReturnPage.tsx`        | `booking-order-service/.../controller/PaymentController.java`, `service/VnPayService.java` |
 | Hóa đơn PDF & Mail  | `components/common/InvoicePreviewModal.tsx`, `pages/customer/MyOrdersHistoryPage.tsx` | `booking-order-service/.../service/PdfInvoiceService.java`, `service/EmailNotificationService.java` |
 | Bếp KDS & Phục vụ   | `pages/staff/StaffOrderKitchenPage.tsx`, `pages/staff/StaffTableManagementPage.tsx` | `booking-order-service/.../controller/StaffOrderController.java` & `catalog-table-service/.../controller/StaffTableController.java` |
@@ -347,12 +355,23 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
 
 2. Một số câu hỏi trọng tâm thầy thường hỏi
 --------------------------------------------------------------------------------
-- API Gateway (:8080) hoạt động như thế nào và bảo vệ nội bộ ra sao?
+- API Gateway (:8080) & Eureka (:8761) hoạt động như thế nào, xác thực tại biên, chống spam và ngắt mạch ra sao?
   -> Frontend `api/client.ts` chỉ gửi tất cả request qua cổng `:8080` (hoặc `/api/v1`
-  qua Nginx proxy). `api-gateway` dùng Spring Cloud Gateway định tuyến theo Path tới
-  `:8081`, `:8082`, `:8083` và proxy WebSocket `/api/v1/realtime` sang `:8083`; đồng
-  thời `InternalPathBlockFilter` chặn toàn bộ truy cập từ bên ngoài vào đường dẫn
-  `/internal/**` và `GatewayRequestLoggingFilter` gắn `X-Correlation-Id` để truy vết.
+  qua Nginx proxy). `api-gateway` dùng Eureka Service Registry (`:8761`) để định tuyến
+  động `lb://auth-user-service`, `lb://catalog-table-service`, `lb://booking-order-service`
+  và proxy WebSocket `lb:ws://booking-order-service` (không hardcode URL tĩnh):
+  + Ngắt mạch chịu lỗi (`Resilience4j Circuit Breaker` + `GatewayFallbackController`):
+    mỗi route gắn bộ lọc Circuit Breaker chuyển hướng lỗi 502/503/504 về
+    `/fallback/service-unavailable`, trả JSON chuẩn HTTP 503/504 thay vì treo request.
+  + Bảo mật tại biên (`JwtAuthenticationGatewayFilter`, `GatewayJwtService`): xác minh
+    JWT HS256 và kiểm tra quyền `ADMIN`/`STAFF` trước khi định tuyến; chặn vai trò
+    `INTERNAL_BOOKING` từ ngoài, chặn path traversal và gỡ bỏ header danh tính giả mạo.
+  + Giới hạn tần suất (`ResilientRedisRateLimiter`, `ClientRateLimitKeyResolver`):
+    dùng Token Bucket trên Redis theo User ID hoặc IP (30 req/s chung, 10 req/s cho
+    `/auth` và `/realtime`, 5 req/s cho AI Gemini); tự chuyển sang Token Bucket cục bộ
+    trong bộ nhớ nếu Redis ngưng kết nối (thăm dò lại mỗi 15 giây).
+  + Lọc nội bộ & Truy vết: `InternalPathBlockFilter` chặn `/api/v1/internal/**`,
+    `GatewayRequestLoggingFilter` gắn `X-Correlation-Id` đo độ trễ.
 
 - Đồng bộ real-time cho Bếp KDS và Sơ đồ bàn hoạt động thế nào?
   -> Khi có đơn mới hoặc đổi trạng thái đơn/bàn, `OrdersPublisher` (ở 8083) và
@@ -366,13 +385,15 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
   nhật món. Nếu Redis tạm ngưng kết nối, `ResilientRedisCacheErrorHandler` sẽ ghi
   log cảnh báo và cho phép đọc trực tiếp từ MySQL/H2 mà không làm sập API.
 
-- Làm sao tránh client sửa giá món ăn trước khi gửi request đặt hàng?
+- Làm sao tránh client sửa giá món ăn và chịu lỗi khi gọi liên dịch vụ Catalog?
   -> Frontend chỉ gửi `menuItemId` và `quantity`. `BookingOrderService` không tin
-  đơn giá client gửi mà gọi `CatalogTableClient` sang `:8082` lấy giá niêm yết gốc
-  từ DB và tự tính `totalAmount`, sau đó lưu snapshot `unit_price` và `menu_item_name`
-  vào `order_items`. Riêng lệnh cập nhật trạng thái bàn nội bộ
-  (`/api/v1/internal/tables/{id}/status`) sẽ đính kèm JWT nội bộ ngắn hạn 2 phút
-  (`Authorization: Bearer`) do `InternalTokenProvider` phát hành.
+  đơn giá client gửi mà gọi `CatalogTableClient` (`@LoadBalanced` `RestClient` định danh
+  qua Eureka tới `http://catalog-table-service`, bọc trong Resilience4j Circuit Breaker
+  `"catalogService"`) lấy giá niêm yết gốc từ DB và tự tính `totalAmount`, sau đó lưu
+  snapshot `unit_price` và `menu_item_name` vào `order_items`. Nếu Catalog tạm gián đoạn,
+  Circuit Breaker kích hoạt fallback ném `CatalogServiceUnavailableException` (HTTP 503).
+  Riêng lệnh cập nhật trạng thái bàn nội bộ (`/api/v1/internal/tables/{id}/status`) sẽ
+  đính kèm JWT nội bộ ngắn hạn 2 phút (`Authorization: Bearer`) do `InternalTokenProvider` phát hành.
 
 - Cơ chế chống đặt trùng bàn hoạt động thế nào?
   -> Trong `booking-order-service` có thực thể `TableReservationLock` khóa theo bàn
@@ -387,9 +408,9 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
 
 - Hệ thống tách Database per Service như thế nào và chạy ở môi trường Test/Docker/Cloud ra sao?
   -> Mỗi service sở hữu database riêng biệt hoàn toàn: `auth_db` (:8081), `catalog_db`
-  (:8082) và `booking_db` (:8083), cấu hình qua `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*`
-  (fallback về `DB_*` cho từng app Heroku). Khi chạy 20 bộ Test Backend dùng 3 H2 DB
-  In-Memory tách biệt (`MODE=MySQL`); chạy `docker compose up` dùng `init-dbs.sql` tạo 3
-  database cô lập trên `mysql:8.0`; còn trên thực tế Cloud Heroku đang trỏ thẳng tới 3
-  cụm TiDB Cloud Serverless SSL độc lập tại khu vực `ap-northeast-1`.
+  (:8082) và `booking_db` (:8083), cấu hình qua `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*`.
+  Khi chạy 25 bộ Test Backend dùng 3 H2 DB In-Memory tách biệt (`MODE=MySQL`); chạy `docker compose up` dùng `init-dbs.sql` tạo 3
+  database cô lập trên `mysql:8.0` trong cụm 9 containers; còn trên thực tế Cloud, GitHub
+  Actions CI/CD triển khai toàn bộ cụm Docker lên Oracle Cloud VM trỏ tới 3 cụm TiDB
+  Cloud Serverless SSL độc lập tại khu vực `ap-northeast-1`.
 ================================================================================

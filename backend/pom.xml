@@ -19,6 +19,7 @@
     <description>Parent POM managing Spring Boot 3.4 microservices for restaurant system</description>
 
     <modules>
+        <module>service-registry</module>
         <module>api-gateway</module>
         <module>auth-user-service</module>
         <module>catalog-table-service</module>

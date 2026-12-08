@@ -9,10 +9,12 @@
 
 | Thành phần | Thư mục | Cổng mặc định | Chức năng chính |
 |---|---|---|---|
-| **Service 1: `auth-user-service`** | `backend/auth-user-service` | `8081` | Đăng ký, đăng nhập, cấp phát JWT Token, phân quyền `CUSTOMER`, `STAFF`, `ADMIN` |
-| **Service 2: `catalog-table-service`** | `backend/catalog-table-service` | `8082` | Quản lý thực đơn, tải ảnh Cloudinary, quản lý bàn ăn, mã QR, cho phép `Anonymous` đọc công khai |
-| **Service 3: `booking-order-service`** | `backend/booking-order-service` | `8083` | Đặt bàn, tạo order gọi món, gửi Email xác nhận, thanh toán VNPAY Sandbox, xuất hóa đơn PDF, thống kê doanh thu |
-| **Frontend: React + Vite** | `frontend` | `5173` | Giao diện người dùng kết nối tới 3 Microservices qua REST API |
+| **Registry: `service-registry`** | `backend/service-registry` | `8761` | Netflix Eureka Server quản lý đăng ký và khám phá dịch vụ động |
+| **Gateway: `api-gateway`** | `backend/api-gateway` | `8080` | Cổng vào duy nhất, định tuyến `lb://`, Edge JWT Auth, Redis Rate Limit, Resilience4j CB |
+| **Service 1: `auth-user-service`** | `backend/auth-user-service` | `8081` | Đăng ký, đăng nhập JWT/OAuth2, phân quyền `CUSTOMER`, `STAFF`, `ADMIN` |
+| **Service 2: `catalog-table-service`** | `backend/catalog-table-service` | `8082` | Quản lý thực đơn (Redis Cache), Cloudinary, bàn ăn, mã QR, AI Gemini, `TablesPublisher` |
+| **Service 3: `booking-order-service`** | `backend/booking-order-service` | `8083` | Đặt bàn chống trùng, gọi Catalog qua `@LoadBalanced` + Resilience4j CB, VNPAY, PDF, KDS STOMP |
+| **Frontend: React + Vite** | `frontend` | `5173` | Giao diện SPA kết nối duy nhất tới `api-gateway` (`:8080`) |
 
 ---
 
@@ -143,11 +145,12 @@ Lệnh này tự động chạy kiểm thử đơn vị & tích hợp trên cả
 
 ---
 
-## 7. Hướng Dẫn Deploy Miễn Phí (Cloud Deployment)
+## 7. Hướng Dẫn Deploy Cloud (Oracle Cloud VM + TiDB Cloud + Vercel)
 
 1. **Database (TiDB Cloud Serverless - Database per Service)**:
    - Tạo 3 cụm TiDB Cloud Serverless độc lập (`auth_db`, `catalog_db`, `booking_db`), lấy chuỗi kết nối JDBC SSL điền vào `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*` trong `.env`.
-2. **Backend (Heroku)**:
-   - Triển khai `api-gateway` và 3 Microservices lên Heroku sử dụng **Heroku Container Registry** hoặc `scripts/set-heroku-config.js` (nạp `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DRIVER` riêng cho từng app, cùng `JWT_SECRET`, `VNPAY_*`, `MAIL_*`, `CLOUDINARY_*`).
+2. **Backend (Oracle Cloud VM + Docker Compose + CI/CD)**:
+   - Triển khai đồng bộ 9 container (`service-registry :8761`, `api-gateway :8080`, 3 microservice nghiệp vụ, `mysql`, `redis`, `rabbitmq`, `frontend`) lên **Oracle Cloud VM** qua `.github/workflows/ci-cd.yml` (tự động `rsync` và `docker compose up -d --build --remove-orphans`).
+   - Sau khi khởi động, pipeline tự kiểm tra đủ 4 service trên Eureka `:8761/eureka/apps` và `/actuator/health` trên Gateway `:8080`.
 3. **Frontend (Vercel)**:
-   - Kết nối thư mục `frontend/` lên Vercel, cấu hình `VITE_API_GATEWAY_URL` trỏ về URL Heroku của `api-gateway`.
+   - Kết nối thư mục `frontend/` lên Vercel, cấu hình `VITE_API_GATEWAY_URL` trỏ về URL `api-gateway` trên Oracle Cloud VM.

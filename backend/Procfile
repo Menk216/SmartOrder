@@ -1,5 +1,6 @@
 # Heroku Process Definitions
 web: java -Dserver.port=$PORT -jar $APP_JAR
+registry: java -Dserver.port=$PORT -jar service-registry/target/service-registry-1.0.0.jar
 gateway: java -Dserver.port=$PORT -jar api-gateway/target/api-gateway-1.0.0.jar
 auth: java -Dserver.port=$PORT -jar auth-user-service/target/auth-user-service-1.0.0.jar
 catalog: java -Dserver.port=$PORT -jar catalog-table-service/target/catalog-table-service-1.0.0.jar
