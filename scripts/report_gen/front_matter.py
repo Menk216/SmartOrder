@@ -258,7 +258,9 @@ def setup_cover_and_front_matter(doc, template_path=r'd:\SwitftRide\Bao_cao_Swif
 
     abbr_headers = ["Ký hiệu viết tắt", "Thuật ngữ tiếng Anh đầy đủ", "Ý nghĩa / Định nghĩa trong hệ thống"]
     abbr_data = [
+        ["AMQP", "Advanced Message Queuing Protocol", "Giao thức hàng đợi thông điệp bất đồng bộ kết nối Microservices với RabbitMQ"],
         ["API", "Application Programming Interface", "Giao diện lập trình ứng dụng giao tiếp giữa Client và Server"],
+        ["API Gateway", "Application Programming Interface Gateway", "Cổng truy cập hợp nhất định tuyến yêu cầu, chặn đường dẫn nội bộ và quản lý CORS (Spring Cloud Gateway)"],
         ["BCrypt", "Blowfish-based Cryptographic Hash", "Thuật toán băm mật khẩu một chiều có muối (Salted Hash) an toàn"],
         ["CDN", "Content Delivery Network", "Mạng phân phối nội dung tĩnh đám mây (Cloudinary) lưu trữ ảnh món ăn"],
         ["CORS", "Cross-Origin Resource Sharing", "Cơ chế kiểm soát truy cập tài nguyên giữa các nguồn khác nhau"],
@@ -279,7 +281,10 @@ def setup_cover_and_front_matter(doc, template_path=r'd:\SwitftRide\Bao_cao_Swif
         ["REST", "Representational State Transfer", "Kiến trúc thiết kế dịch vụ web truyền dữ liệu định dạng JSON"],
         ["SMTP", "Simple Mail Transfer Protocol", "Giao thức truyền tải thư điện tử đơn giản (Gmail SMTP)"],
         ["SPA", "Single Page Application", "Ứng dụng web trang đơn tải nhanh và chuyển trang mượt mà (React 19)"],
-        ["SSL / TLS", "Secure Sockets Layer / Transport Layer Security", "Giao thức bảo mật mã hóa đường truyền mạng"]
+        ["SSL / TLS", "Secure Sockets Layer / Transport Layer Security", "Giao thức bảo mật mã hóa đường truyền mạng"],
+        ["STOMP", "Simple Text Oriented Messaging Protocol", "Giao thức nhắn tin nhẹ chạy trên nền WebSocket dùng đồng bộ Bếp KDS và Sơ đồ bàn thời gian thực"],
+        ["TTL", "Time To Live", "Thời gian tồn tại của dữ liệu lưu đệm trong Redis Cache trước khi tự động hết hạn"],
+        ["WebSocket", "WebSocket Protocol", "Giao thức kết nối hai chiều thời gian thực giữa trình duyệt và máy chủ (/api/v1/realtime)"]
     ]
     add_table_data(doc, abbr_headers, abbr_data, [Cm(3.5), Cm(6.5), Cm(6.0)])
 

@@ -1,4 +1,4 @@
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -21,12 +21,30 @@ console.log('[CONFIG] Đã đọc biến môi trường từ .env thành công!'
 
 const setConfig = (app, vars) => {
   console.log(`\n[HEROKU] Đang nạp biến môi trường cho app: ${app}...`);
-  const args = Object.entries(vars)
-    .map(([k, v]) => `"${k}=${v}"`)
-    .join(' ');
-  const cmd = `heroku config:set ${args} --app ${app}`;
+  const args = [
+    'config:set',
+    ...Object.entries(vars)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => `${k}=${v}`),
+    '--app',
+    app,
+  ];
   try {
-    execSync(cmd, { stdio: 'inherit', shell: 'cmd.exe' });
+    if (process.platform === 'win32') {
+      // Gọi trực tiếp node.exe + client/bin/run của Heroku để tránh cmd.exe tách dấu '&' trong JDBC URL
+      const localBin = path.join(process.env.LOCALAPPDATA || '', 'heroku', 'client', 'bin');
+      const progBin = path.join('C:', 'Program Files', 'heroku', 'client', 'bin');
+      const binDir = fs.existsSync(path.join(localBin, 'node.exe')) ? localBin : progBin;
+      const nodeExe = path.join(binDir, 'node.exe');
+      const runJs = path.join(binDir, 'run');
+      if (fs.existsSync(nodeExe) && fs.existsSync(runJs)) {
+        execFileSync(nodeExe, [runJs, ...args], { stdio: 'inherit' });
+      } else {
+        execFileSync('heroku.cmd', args, { stdio: 'inherit' });
+      }
+    } else {
+      execFileSync('heroku', args, { stdio: 'inherit' });
+    }
     console.log(`[HEROKU] Thành công cho ${app}!`);
   } catch (err) {
     console.error(`[HEROKU] Lỗi khi nạp config cho ${app}:`, err.message);
@@ -35,20 +53,20 @@ const setConfig = (app, vars) => {
 
 // 1. Auth Service
 setConfig('bepviet-auth-service', {
-  DB_URL: env.DB_URL,
-  DB_USERNAME: env.DB_USERNAME,
-  DB_PASSWORD: env.DB_PASSWORD,
-  DB_DRIVER: env.DB_DRIVER,
+  DB_URL: env.AUTH_DB_URL || env.DB_URL,
+  DB_USERNAME: env.AUTH_DB_USERNAME || env.DB_USERNAME,
+  DB_PASSWORD: env.AUTH_DB_PASSWORD !== undefined ? env.AUTH_DB_PASSWORD : env.DB_PASSWORD,
+  DB_DRIVER: env.AUTH_DB_DRIVER || env.DB_DRIVER,
   JWT_SECRET: env.JWT_SECRET,
   GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
 });
 
 // 2. Catalog Service
 setConfig('bepviet-catalog-service', {
-  DB_URL: env.DB_URL,
-  DB_USERNAME: env.DB_USERNAME,
-  DB_PASSWORD: env.DB_PASSWORD,
-  DB_DRIVER: env.DB_DRIVER,
+  DB_URL: env.CATALOG_DB_URL || env.DB_URL,
+  DB_USERNAME: env.CATALOG_DB_USERNAME || env.DB_USERNAME,
+  DB_PASSWORD: env.CATALOG_DB_PASSWORD !== undefined ? env.CATALOG_DB_PASSWORD : env.DB_PASSWORD,
+  DB_DRIVER: env.CATALOG_DB_DRIVER || env.DB_DRIVER,
   JWT_SECRET: env.JWT_SECRET,
   CLOUDINARY_CLOUD_NAME: env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: env.CLOUDINARY_API_KEY,
@@ -60,10 +78,10 @@ setConfig('bepviet-catalog-service', {
 
 // 3. Booking Service
 setConfig('bepviet-booking-service', {
-  DB_URL: env.DB_URL,
-  DB_USERNAME: env.DB_USERNAME,
-  DB_PASSWORD: env.DB_PASSWORD,
-  DB_DRIVER: env.DB_DRIVER,
+  DB_URL: env.BOOKING_DB_URL || env.DB_URL,
+  DB_USERNAME: env.BOOKING_DB_USERNAME || env.DB_USERNAME,
+  DB_PASSWORD: env.BOOKING_DB_PASSWORD !== undefined ? env.BOOKING_DB_PASSWORD : env.DB_PASSWORD,
+  DB_DRIVER: env.BOOKING_DB_DRIVER || env.DB_DRIVER,
   JWT_SECRET: env.JWT_SECRET,
   CATALOG_SERVICE_URL: 'https://bepviet-catalog-service-525768f2f99c.herokuapp.com',
   VNPAY_TMN_CODE: env.VNPAY_TMN_CODE,

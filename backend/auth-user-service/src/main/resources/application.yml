@@ -6,10 +6,10 @@ spring:
     name: auth-user-service
 
   datasource:
-    url: ${DB_URL:jdbc:h2:mem:auth_db;DB_CLOSE_DELAY=-1;MODE=MySQL}
-    username: ${DB_USERNAME:sa}
-    password: ${DB_PASSWORD:}
-    driver-class-name: ${DB_DRIVER:org.h2.Driver}
+    url: ${AUTH_DB_URL:${DB_URL:jdbc:h2:mem:auth_db;DB_CLOSE_DELAY=-1;MODE=MySQL}}
+    username: ${AUTH_DB_USERNAME:${DB_USERNAME:sa}}
+    password: ${AUTH_DB_PASSWORD:${DB_PASSWORD:}}
+    driver-class-name: ${AUTH_DB_DRIVER:${DB_DRIVER:org.h2.Driver}}
 
   jpa:
     hibernate:

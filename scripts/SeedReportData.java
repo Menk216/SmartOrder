@@ -27,36 +27,52 @@ public class SeedReportData {
             System.err.println("Cách dùng: SeedReportData.java <tài khoản khách mẫu> [--apply]");
             System.exit(2);
         }
-        try (Connection db = DriverManager.getConnection(requiredEnv("DB_URL"), requiredEnv("DB_USERNAME"),
-                Objects.requireNonNullElse(System.getenv("DB_PASSWORD"), ""))) {
-            boolean apply = args.length == 2;
-            db.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+        String authUrl = envOr("AUTH_DB_URL", "DB_URL");
+        String authUser = envOr("AUTH_DB_USERNAME", "DB_USERNAME");
+        String authPass = envOrDefault("AUTH_DB_PASSWORD", "DB_PASSWORD", "");
+        String catalogUrl = envOr("CATALOG_DB_URL", "DB_URL");
+        String catalogUser = envOr("CATALOG_DB_USERNAME", "DB_USERNAME");
+        String catalogPass = envOrDefault("CATALOG_DB_PASSWORD", "DB_PASSWORD", "");
+        String bookingUrl = envOr("BOOKING_DB_URL", "DB_URL");
+        String bookingUser = envOr("BOOKING_DB_USERNAME", "DB_USERNAME");
+        String bookingPass = envOrDefault("BOOKING_DB_PASSWORD", "DB_PASSWORD", "");
 
-            db.setAutoCommit(false);
+        try (Connection authDb = DriverManager.getConnection(authUrl, authUser, authPass);
+             Connection catalogDb = DriverManager.getConnection(catalogUrl, catalogUser, catalogPass);
+             Connection bookingDb = DriverManager.getConnection(bookingUrl, bookingUser, bookingPass)) {
+            boolean apply = args.length == 2;
+            catalogDb.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            bookingDb.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+
+            catalogDb.setAutoCommit(false);
+            bookingDb.setAutoCommit(false);
             try {
-                Customer customer = findCustomer(db, args[0]);
-                List<Table> tables = findTables(db);
-                List<MenuItem> menu = findMenu(db);
-                Set<String> existing = findExisting(db, customer);
-                List<Scenario> scenarios = plan(db, tables, menu, existing);
+                Customer customer = findCustomer(authDb, args[0]);
+                List<Table> tables = findTables(catalogDb);
+                List<MenuItem> menu = findMenu(catalogDb);
+                Set<String> existing = findExisting(bookingDb, customer);
+                List<Scenario> scenarios = plan(bookingDb, tables, menu, existing);
                 List<Scenario> missing = scenarios.stream().filter(s -> !existing.contains(s.code)).toList();
-                summarize(db, missing, existing.size(), tables.size(), menu.size(), apply);
+                summarize(bookingDb, missing, existing.size(), tables.size(), menu.size(), apply);
                 if (apply) {
                     List<Scenario> openOrders = missing.stream().filter(s -> ONGOING.contains(s.status)).toList();
                     for (long tableId : openOrders.stream().map(s -> s.table.id).sorted().toList()) {
-                        lockTable(db, tableId);
+                        lockTable(bookingDb, tableId);
                     }
                     for (Scenario order : missing) {
-                        if (ONGOING.contains(order.status)) reserveDemoTable(db, order);
-                        insertOrder(db, customer, order);
+                        if (ONGOING.contains(order.status)) reserveDemoTable(catalogDb, bookingDb, order);
+                        insertOrder(bookingDb, customer, order);
                     }
-                    db.commit();
+                    catalogDb.commit();
+                    bookingDb.commit();
                     System.out.printf("Đã lưu %d đơn mẫu.%n", missing.size());
                 } else {
-                    db.rollback();
+                    catalogDb.rollback();
+                    bookingDb.rollback();
                 }
             } catch (Exception error) {
-                db.rollback();
+                catalogDb.rollback();
+                bookingDb.rollback();
                 throw error;
             }
         } catch (SQLException error) {
@@ -67,6 +83,19 @@ public class SeedReportData {
             System.err.println(error.getMessage());
             System.exit(1);
         }
+    }
+
+    private static String envOr(String primary, String fallback) {
+        String value = System.getenv(primary);
+        if (value != null && !value.isBlank()) return value;
+        return requiredEnv(fallback);
+    }
+
+    private static String envOrDefault(String primary, String fallback, String defaultValue) {
+        String value = System.getenv(primary);
+        if (value != null) return value;
+        String fb = System.getenv(fallback);
+        return fb != null ? fb : defaultValue;
     }
 
     private static String requiredEnv(String name) {
@@ -227,11 +256,11 @@ public class SeedReportData {
         }
     }
 
-    private static void reserveDemoTable(Connection db, Scenario scenario) throws SQLException {
-        if (hasOngoingOrder(db, scenario.table.id)) {
+    private static void reserveDemoTable(Connection catalogDb, Connection bookingDb, Scenario scenario) throws SQLException {
+        if (hasOngoingOrder(bookingDb, scenario.table.id)) {
             throw new IllegalStateException("Lịch của bàn " + scenario.table.number + " đã thay đổi. Hãy xem trước lại.");
         }
-        try (PreparedStatement update = db.prepareStatement("""
+        try (PreparedStatement update = catalogDb.prepareStatement("""
                 UPDATE dining_tables SET status = ?, updated_at = UTC_TIMESTAMP(6)
                 WHERE id = ? AND status = 'AVAILABLE'
                 """)) {

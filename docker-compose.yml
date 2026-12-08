@@ -33,13 +33,14 @@ services:
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
-      MYSQL_DATABASE: restaurant_db
+      MYSQL_DATABASE: auth_db
       MYSQL_USER: restaurant_user
       MYSQL_PASSWORD: restaurant_password
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./backend/mysql/init-dbs.sql:/docker-entrypoint-initdb.d/01-init-dbs.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s
@@ -71,10 +72,10 @@ services:
       - "8081"
     environment:
       SERVER_PORT: 8081
-      DB_DRIVER: com.mysql.cj.jdbc.Driver
-      DB_URL: jdbc:mysql://mysql:3306/restaurant_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-      DB_USERNAME: restaurant_user
-      DB_PASSWORD: restaurant_password
+      AUTH_DB_DRIVER: com.mysql.cj.jdbc.Driver
+      AUTH_DB_URL: jdbc:mysql://mysql:3306/auth_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      AUTH_DB_USERNAME: restaurant_user
+      AUTH_DB_PASSWORD: restaurant_password
       JWT_SECRET: *user-jwt-secret
     depends_on:
       mysql:
@@ -91,10 +92,10 @@ services:
     environment:
       <<: *realtime
       SERVER_PORT: 8082
-      DB_DRIVER: com.mysql.cj.jdbc.Driver
-      DB_URL: jdbc:mysql://mysql:3306/restaurant_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-      DB_USERNAME: restaurant_user
-      DB_PASSWORD: restaurant_password
+      CATALOG_DB_DRIVER: com.mysql.cj.jdbc.Driver
+      CATALOG_DB_URL: jdbc:mysql://mysql:3306/catalog_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      CATALOG_DB_USERNAME: restaurant_user
+      CATALOG_DB_PASSWORD: restaurant_password
       JWT_SECRET: *user-jwt-secret
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-demo}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
@@ -126,11 +127,11 @@ services:
     environment:
       <<: *realtime
       SERVER_PORT: 8083
-      DB_DRIVER: com.mysql.cj.jdbc.Driver
+      BOOKING_DB_DRIVER: com.mysql.cj.jdbc.Driver
       REALTIME_ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
-      DB_URL: jdbc:mysql://mysql:3306/restaurant_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-      DB_USERNAME: restaurant_user
-      DB_PASSWORD: restaurant_password
+      BOOKING_DB_URL: jdbc:mysql://mysql:3306/booking_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      BOOKING_DB_USERNAME: restaurant_user
+      BOOKING_DB_PASSWORD: restaurant_password
       JWT_SECRET: *user-jwt-secret
       CATALOG_SERVICE_URL: http://catalog-table-service:8082
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-DEMOV210}

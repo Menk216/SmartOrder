@@ -42,9 +42,10 @@ Lời thoại:
 "Trong vận hành nhà hàng truyền thống thường có 4 điểm nghẽn: khách đợi thực đơn và
 ghi tay dễ nhầm; thiếu trạng thái bàn thực tế dẫn đến đặt trùng khung giờ; thu ngân
 bị ùn tắc khi tính tiền mặt thủ công; và quản lý thiếu số liệu điều hành.
-Vì vậy, SmartOrder đặt ra 4 mục tiêu giải pháp: gọi món tức thì qua mã QR tại bàn,
-đặt bàn trước có khóa chống trùng, thanh toán VNPAY kèm xuất hóa đơn PDF tự động,
-và tích hợp trợ lý AI Gemini cùng dashboard thống kê."
+Vì vậy, SmartOrder đặt ra 4 mục tiêu giải pháp: gọi món QR đồng bộ real-time xuống
+Bếp KDS qua STOMP và RabbitMQ, đặt bàn trước có khóa chống trùng, thanh toán VNPAY
+kèm hóa đơn PDF tự động, và định tuyến tập trung qua API Gateway, tăng tốc thực đơn
+bằng Redis cùng Trợ lý AI Gemini."
 [Chỉ lần lượt từ cột trái (4 điểm nghẽn) sang cột phải (4 mục tiêu số hóa).]
 
 --- Slide 3 — 02 / PHẠM VI CHỨC NĂNG: Hai phân hệ, bốn nhóm tác nhân (00:40–01:05) ---
@@ -79,11 +80,11 @@ hóa đơn điện tử định dạng PDF được kết xuất động từ th
 đơn, chi tiết món và mã giao dịch đối soát."
 [Chỉ vào khung xem trước PDF bên trái.]
 
---- Slide 7 — 04 / GIAO DIỆN VẬN HÀNH: Màn hình điều phối Bếp KDS (01:50–02:05) ---
+--- Slide 7 — 04 / GIAO DIỆN VẬN HÀNH: Bếp KDS thời gian thực (01:50–02:05) ---
 Lời thoại:
-"Ở phân hệ nhân viên, đây là màn hình điều phối Bếp KDS thay thế phiếu giấy. Đầu bếp
-lọc được đơn theo từng công đoạn từ Chờ tiếp nhận, Đang nấu đến Đã lên món và cập
-nhật trạng thái một chạm."
+"Ở phân hệ nhân viên, đây là màn hình điều phối Bếp KDS thay thế phiếu giấy. Nhờ
+tích hợp WebSocket STOMP qua RabbitMQ, đơn hàng mới và cập nhật trạng thái được đẩy
+tức thì lên màn hình Bếp mà đầu bếp không cần tải lại trang."
 [Chỉ vào các thẻ lọc trạng thái và thẻ đơn T01 trên ảnh.]
 
 --- Slide 8 — 04 / GIAO DIỆN VẬN HÀNH: Quản trị Bàn ăn & Sinh mã QR (02:05–02:20) ---
@@ -100,55 +101,58 @@ thực thu, tỷ lệ hoàn tất đơn, biểu đồ tăng trưởng theo ngày
 hạng các món bán chạy nhất."
 [Chỉ lướt qua 4 thẻ chỉ số và biểu đồ cột rồi chuyển sang phần kiến trúc.]
 
---- Slide 10 — 05 / THIẾT KẾ HỆ THỐNG: Kiến trúc 3 Microservices (02:35–03:10) ---
+--- Slide 10 — 05 / THIẾT KẾ HỆ THỐNG: Kiến trúc Gateway, Microservices, Redis & RabbitMQ (02:35–03:10) ---
 Lời thoại:
-"Về thiết kế hệ thống, sơ đồ đi từ trái sang phải theo ba tầng. Phía Client là ứng
-dụng React 19 + TypeScript giao tiếp REST JSON kèm JWT Bearer Token tới 3 service
-Spring Boot 3.4:
+"Về thiết kế hệ thống, sơ đồ đi từ trái sang phải theo bốn lớp. Phía Client là React
+19 SPA chỉ gọi qua một điểm truy cập duy nhất là Spring Cloud API Gateway cổng 8080;
+Gateway đảm nhận định tuyến REST, chuyển tiếp WebSocket STOMP và dùng
+InternalPathBlockFilter để chặn đường dẫn nội bộ từ bên ngoài.
+Phía sau là 3 Microservices Spring Boot 3.4:
 - Cổng 8081 auth-user-service xử lý bảo mật Spring Security 6, Google OAuth2 và cấp
-  JWT HS256 để hai service kia tự giải mã Stateless theo mũi tên nét đứt ở giữa.
-- Cổng 8082 catalog-table-service quản lý thực đơn, bàn ăn cùng các tác vụ media
-  như Cloudinary, ZXing và AI Gemini.
-- Cổng 8083 booking-order-service xử lý đặt bàn, khóa chống trùng bàn, Bếp KDS,
-  VNPAY và hóa đơn PDF; đồng thời gọi sang 8082 theo mũi tên đỏ qua RestClient kèm
-  X-Internal-Token để lấy đơn giá gốc và cập nhật trạng thái bàn.
-Phía bên phải là tầng CSDL quan hệ và các dịch vụ tích hợp bên thứ ba qua HTTPS."
-[Chỉ theo đúng hướng mũi tên: Client -> 3 Microservices -> đường nội bộ giữa 8083 và
-8082 -> cột CSDL và Bên thứ ba. Nhắc nhẹ phần Chú thích nét liền / nét đứt ở đáy.]
+  JWT HS256 để hai service kia giải mã Stateless.
+- Cổng 8082 catalog-table-service quản lý thực đơn, bàn ăn, tích hợp Redis 7 cache
+  thực đơn (TTL 10 phút, tự fallback khi Redis bận), Cloudinary, ZXing và Gemini AI.
+- Cổng 8083 booking-order-service xử lý đặt bàn, khóa chống trùng, Bếp KDS đẩy sự
+  kiện qua RabbitMQ STOMP, VNPAY và xuất PDF; đồng thời gọi sang 8082 qua RestClient
+  kèm JWT nội bộ 2 phút từ InternalTokenProvider để lấy đơn giá gốc và cập nhật trạng thái bàn."
+[Chỉ theo đúng hướng mũi tên: Client -> API Gateway -> 3 Microservices -> đường dọc
+nội bộ -> cột CSDL, Redis/RabbitMQ và Bên thứ ba.]
 
---- Slide 11 — 06 / CƠ SỞ DỮ LIỆU: Mô hình quan hệ thực thể ERD (03:10–03:25) ---
+--- Slide 11 — 06 / CƠ SỞ DỮ LIỆU: Mô hình Database per Service & ERD (03:10–03:25) ---
 Lời thoại:
-"Về cơ sở dữ liệu, hệ thống gồm 5 bảng cốt lõi phân bổ theo từng service. Các đường
-nét đứt biểu diễn tham chiếu logic theo ID giữa các service để sẵn sàng tách DB độc
-lập; còn đường nét liền 1:N Cascade giữa reservation_orders và order_items nằm
-trong cùng service 8083, có lưu snapshot đơn giá tại thời điểm đặt."
+"Về cơ sở dữ liệu, hệ thống áp dụng chuẩn Database per Service: 5 bảng cốt lõi được
+tách vào 3 database độc lập hoàn toàn (auth_db cho 8081, catalog_db cho 8082 và
+booking_db cho 8083) trên 3 cụm TiDB Cloud Serverless riêng biệt. Các đường nét đứt
+trên ERD chỉ là tham chiếu logic theo ID qua REST API chứ không có khóa ngoại chéo DB;
+còn đường nét liền 1:N Cascade giữa reservation_orders và order_items nằm gọn trong
+booking_db, có lưu snapshot đơn giá tại thời điểm đặt."
 [Chỉ nhanh vào 3 đường nét đứt liên-service và đường đỏ Cascade Delete.]
 
---- Slide 12 — 07 / TRIỂN KHAI: Mô hình Docker Compose (03:25–03:45) ---
+--- Slide 12 — 07 / TRIỂN KHAI: Mô hình Docker Compose 8 Containers (03:25–03:45) ---
 Lời thoại:
-"Để đồng nhất môi trường triển khai, file docker-compose.yml đóng gói 5 container trên
-mạng bridge nội bộ gồm frontend Nginx cổng 5173, ba backend service và MySQL 8.0 gắn
-named volume mysql_data. Mũi tên nét đứt thể hiện thứ tự phụ thuộc depends_on: ba
-backend chỉ khởi động sau khi MySQL đạt healthcheck service_healthy, còn frontend
-chờ ba backend. Ngoài ra hệ thống hỗ trợ chuyển linh hoạt sang H2 In-Memory khi test
-hoặc TiDB Cloud Serverless khi đưa lên cloud."
-[Chỉ đường khởi động từ MySQL (nét đứt) lên 3 BE và từ 3 BE lên FE, sau đó chỉ
-nhanh khối 3 hồ sơ môi trường bên trái.]
+"Về triển khai, file docker-compose.yml đóng gói 8 container trên mạng bridge nội bộ
+cùng 3 named volume bền vững. Bên ngoài chỉ mở duy nhất hai cổng công khai là 5173
+cho Nginx Frontend và 8080 cho API Gateway; cả ba backend service kết nối tới 3
+database tách biệt (auth_db, catalog_db, booking_db) khởi tạo qua init-dbs.sql trên
+MySQL 8.0, cùng Redis 7 và RabbitMQ 4.3 cô lập bên trong. Khi đưa lên Cloud Heroku,
+mỗi service trỏ về 1 cụm TiDB Cloud Serverless SSL riêng (khu vực Tokyo) thông qua bộ
+biến AUTH_DB_*, CATALOG_DB_* và BOOKING_DB_*."
+[Chỉ vào 2 nhãn PUBLIC (:5173, :8080), 3 BE expose nội bộ và 3 khối hạ tầng bên dưới.]
 
---- Slide 13 — 08 / CÔNG NGHỆ & ĐÁNH GIÁ: Giá trị & Hạn chế (03:45–04:00) ---
+--- Slide 13 — 08 / CÔNG NGHỆ & ĐÁNH GIÁ: Giá trị & Hạn chế thực tế (03:45–04:00) ---
 Lời thoại:
-"Slide 13 tổng hợp vai trò của từng nhóm công nghệ đã áp dụng cùng 16 bộ Unit Test
-JUnit 5. Bên dưới là 4 hạn chế thực tế nhóm thẳng thắn nhìn nhận: Bếp KDS chưa có
-push real-time qua WebSocket/RabbitMQ mà vẫn cần làm mới; chưa có API Gateway tập
-trung và Redis Cache; dữ liệu mới ở quy mô demo; và chưa hỗ trợ đa chi nhánh hay
-mobile app riêng."
-[Không đọc từng ô trong bảng; tập trung nhấn mạnh vào khung đỏ Hạn chế hiện tại.]
+"Slide 13 tổng hợp vai trò các công nghệ đã áp dụng cùng 20 bộ test Backend JUnit 5 và
+3 bộ test Frontend. Các hạn chế kiến trúc trước đây như thiếu API Gateway, Redis hay
+đẩy dữ liệu KDS real-time đều đã được nhóm hoàn thiện. Hiện tại còn 4 điểm giới hạn
+thực tế: dữ liệu vẫn ở mức demo chưa stress test tải lớn, mới phục vụ một chi nhánh,
+chưa có native mobile app Flutter và chưa áp dụng machine learning dự báo nguyên liệu."
+[Không đọc từng ô trong bảng; nhấn mạnh các nâng cấp mới và 4 hạn chế thực tế.]
 
 --- Slide 14 — 09 / PHÂN CÔNG ĐÓNG GÓP: Đồng đều 33.3% / thành viên (04:00–04:10) ---
 Lời thoại:
 "Về phân công, cả 3 thành viên chia đều 33.3%, mỗi người đều phụ trách cả Spring
-Boot Backend, Unit Test JUnit 5 và React Frontend theo từng service tương ứng và sẵn
-sàng mở code trả lời vấn đáp."
+Boot Backend, Unit/Integration Test và React Frontend theo từng phân hệ và sẵn sàng
+mở code trả lời vấn đáp."
 
 --- Slide 15 — 10 / KỊCH BẢN DEMO: Dữ liệu data.sql & Luồng 4 vai trò (04:10–04:15) ---
 Lời thoại chuyển tiếp:
@@ -163,17 +167,17 @@ II. KỊCH BẢN DEMO TRỰC TIẾP (04:15–09:30)
 ================================================================================
 Luồng xuyên suốt:
 Khách vãng lai (QR & AI) -> Khách thành viên (Đặt bàn, VNPAY/Mail/PDF) ->
-Nhân viên Bếp/Phục vụ (KDS & Bàn) -> Quản trị viên (Menu, QR, User, Doanh thu).
+Nhân viên Bếp/Phục vụ (KDS & Sơ đồ bàn Real-time) -> Quản trị viên (Menu, QR, User, Doanh thu).
 
 --------------------------------------------------------------------------------
 1. Khách chưa đăng nhập — Trịnh Thế Mạnh (04:15–05:25)
 --------------------------------------------------------------------------------
-Mục đích: Cho thấy giao diện công khai, tra cứu bàn và gọi món nhanh qua QR + AI.
+Mục đích: Cho thấy giao diện công khai, tra cứu bàn real-time và gọi món qua QR + AI.
 
 | Thao tác trên màn hình                     | Lời thoại gợi ý                                                                 |
 |--------------------------------------------|---------------------------------------------------------------------------------|
 | Mở tab A (http://localhost:5173), lướt     | "Với khách chưa đăng nhập, hệ thống cho xem trang chủ, tìm kiếm và lọc trong    |
-| Trang chủ -> Thực đơn -> Sơ đồ bàn.        | 22 món ăn Bếp Việt cũng như xem trạng thái trống của 10 bàn theo từng tầng."    |
+| Trang chủ -> Thực đơn -> Sơ đồ bàn.        | 22 món ăn (được Redis cache tăng tốc truy vấn) và xem sơ đồ 10 bàn theo tầng."  |
 | Mở URL QR bàn trống:                       | "Khi khách ngồi tại bàn và quét mã QR, ví dụ bàn T01, hệ thống nhận diện ngay   |
 | http://localhost:5173/table/T01.           | số bàn và khu vực để chọn món trực tiếp không cần đăng nhập."                   |
 | Mở modal Trợ lý AI, nhập 4 người,          | "Khách có thể dùng Trợ lý AI Gemini để gợi ý mâm cơm theo số người và ngân sách,|
@@ -193,49 +197,50 @@ Mục đích: Thể hiện xác thực JWT / OAuth2, đặt bàn khóa chống t
 |--------------------------------------------|---------------------------------------------------------------------------------|
 | Chuyển sang browser profile B đã đăng nhập | "Sau khi đăng nhập bằng JWT (hoặc Google OAuth2), khách hàng vào trang Đặt bàn  |
 | khachhang / 123456 (hoặc vừa bấm Login).   | trước để chọn ngày giờ, số lượng khách, chọn bàn trống và chọn trước món ăn."   |
-| Chọn 1 bàn trống (vd T06 hoặc VIP01),      | "Khi tạo đơn, Backend sử dụng TableReservationLock khóa giữ bàn theo khung giờ, |
-| chọn giờ tương lai + món -> Thanh toán     | đồng thời gọi sang catalog-table-service lấy đơn giá gốc để chống sửa giá."     |
+| Chọn 1 bàn trống (vd T06 hoặc VIP01),      | "Mọi request đều đi qua API Gateway cổng 8080. Khi tạo đơn, Backend khóa chống  |
+| chọn giờ tương lai + món -> Thanh toán     | trùng bàn qua TableReservationLock và gọi sang 8082 lấy đơn giá gốc."           |
 | VNPAY (hoặc Tiền mặt nếu sandbox chậm).    |                                                                                 |
 | Hoàn tất thanh toán VNPAY Sandbox (thẻ     | "Sau khi đối soát chữ ký HMAC-SHA512 trả về từ VNPAY, đơn hàng chuyển trạng thái|
-| test NCB) -> Về VnPayReturnPage.           | đã thanh toán và hệ thống tự động gửi email xác nhận qua Gmail SMTP."           |
+| test NCB) -> Về VnPayReturnPage.           | đã thanh toán, tự động gửi email xác nhận và đẩy sự kiện real-time tới Bếp."    |
 | Mở Lịch sử đơn -> bấm Xem hóa đơn PDF.     | "Khách vào lịch sử đơn để theo dõi tiến độ phục vụ và tải hóa đơn điện tử PDF   |
 |                                            | được kết xuất từ OpenPDF."                                                      |
 
 Kết quả cần thấy: Tạo đơn thành công, `VnPayReturnPage` hiển thị giao dịch thành
 công (hoặc đơn `PENDING` nếu chọn tiền mặt), hóa đơn PDF xem trước được.
-Chuyển tiếp: "Ngay khi đơn được tạo, dữ liệu sẽ chuyển sang khu vực Bếp và Phục vụ.
-Xin mời bạn Đinh Phúc Thịnh trình bày phần Nhân viên ạ."
+Chuyển tiếp: "Ngay khi đơn được tạo, sự kiện sẽ được đẩy tức thì qua RabbitMQ STOMP
+tới màn hình Bếp. Xin mời bạn Đinh Phúc Thịnh trình bày phần Nhân viên ạ."
 [Lưu ý: Nếu cổng VNPAY Sandbox hoặc mạng chậm, chuyển phương án thanh toán Tiền mặt
 và mở hóa đơn PDF từ đơn đã chuẩn bị sẵn.]
 
 --------------------------------------------------------------------------------
 3. Nhân viên vận hành (ROLE_STAFF) — Đinh Phúc Thịnh (06:50–08:00)
 --------------------------------------------------------------------------------
-Mục đích: Thể hiện Bếp KDS xử lý đơn và nghiệp vụ quản lý bàn phục vụ.
+Mục đích: Thể hiện Bếp KDS & Sơ đồ bàn nhận cập nhật real-time qua STOMP WebSocket.
 
 | Thao tác trên màn hình                     | Lời thoại gợi ý                                                                 |
 |--------------------------------------------|---------------------------------------------------------------------------------|
-| Chuyển sang browser profile C đã đăng nhập | "Đây là không gian của nhân viên với quyền ROLE_STAFF. Trên màn hình Bếp KDS,   |
-| staff01 / 123456, mở Bếp & Điều phối món.  | nhân viên thấy ngay đơn hàng vừa đặt và các đơn đang chờ xử lý."                |
+| Chuyển sang browser profile C đã đăng nhập | "Đây là không gian của nhân viên với quyền ROLE_STAFF. Nhờ kết nối WebSocket    |
+| staff01 / 123456, mở Bếp & Điều phối món.  | STOMP qua RabbitMQ (hiển thị trạng thái kết nối ở góc), đơn vừa đặt đã tự động |
+| (Chỉ chỉ báo RealtimeStatus nếu đang bật). | xuất hiện trên màn hình Bếp KDS mà không cần F5 tải lại trang."                 |
 | Bấm chuyển trạng thái 1 đơn:               | "Đầu bếp thao tác chuyển trạng thái từ Xác nhận -> Đang nấu -> Đã lên món chỉ   |
 | Xác nhận -> Đang nấu -> Đã lên món.        | bằng một chạm."                                                                 |
 | Chuyển sang tab Sơ đồ & Tiếp nhận bàn.     | "Ở quầy phục vụ, nhân viên check-in khách nhận bàn, xác nhận thu tiền mặt nếu   |
-| Đổi trạng thái bàn (Check-in / Giải phóng).| đơn chưa thanh toán và giải phóng bàn về Trống sau khi khách dùng bữa xong."    |
+| Đổi trạng thái bàn (Check-in / Giải phóng).| đơn chưa thanh toán và giải phóng bàn về Trống; thay đổi đồng bộ real-time."    |
 
 Kết quả cần thấy: Trạng thái đơn cập nhật thành công trên KDS; trạng thái bàn đổi
-giữa `AVAILABLE`, `RESERVED`, `OCCUPIED`.
+giữa `AVAILABLE`, `RESERVED`, `OCCUPIED` và đồng bộ sang trang công khai.
 Chuyển tiếp: "Cuối cùng là phân hệ Quản trị viên để cấu hình thực đơn, mã QR và theo
 dõi doanh thu tổng thể."
 
 --------------------------------------------------------------------------------
 4. Quản trị viên (ROLE_ADMIN) — Cả nhóm phối hợp (08:00–09:30)
 --------------------------------------------------------------------------------
-Mục đích: Thể hiện các công cụ quản trị thực đơn, mã QR ZXing, tài khoản và thống kê.
+Mục đích: Thể hiện các công cụ quản trị thực đơn (evict Redis cache), QR ZXing, user và thống kê.
 
 | Thao tác trên màn hình                     | Lời thoại gợi ý                                                                 |
 |--------------------------------------------|---------------------------------------------------------------------------------|
-| Chuyển sang browser profile D đã đăng nhập | "[Mạnh thao tác] Admin có thể thêm hoặc chỉnh sửa món ăn, tải ảnh món trực tiếp |
-| admin / 123456. Mở Quản trị Thực đơn.      | lên Cloudinary CDN để lưu đường dẫn HTTPS tối ưu."                              |
+| Chuyển sang browser profile D đã đăng nhập | "[Mạnh thao tác] Admin quản lý thực đơn và upload ảnh lên Cloudinary CDN; khi   |
+| admin / 123456. Mở Quản trị Thực đơn.      | thêm hoặc sửa món, hệ thống tự động xóa/cập nhật Redis cache thực đơn."        |
 | Mở Quản trị Bàn ăn & Mã QR -> bấm xem/tải  | "[Mạnh thao tác] Tại màn hình Quản trị Bàn, Admin cấu hình bàn theo tầng và tải |
 | thử 1 mã QR bàn ăn.                        | mã QR do thư viện ZXing sinh tự động để in dán tại bàn."                        |
 | Mở Quản trị Người dùng -> chuyển sang      | "[Sang thao tác] Admin quản lý tài khoản khách hàng/nhân viên và xem báo cáo    |
@@ -250,10 +255,10 @@ Cloudinary chậm); ưu tiên xem QR ZXing và biểu đồ Thống kê Doanh th
 [Bật lại PowerPoint ở Slide 16.]
 Lời thoại:
 "Qua phần trình bày và demo vừa rồi, nhóm em đã thể hiện toàn bộ quy trình từ khách
-quét QR đặt món, thanh toán VNPAY, xuất hóa đơn PDF đến điều phối Bếp KDS và thống
-kê doanh thu trên kiến trúc 3 Microservices Spring Boot 3.4. Phần trình bày của nhóm
-xin kết thúc tại đây. Nhóm em xin cảm ơn thầy và sẵn sàng trả lời câu hỏi cũng như
-mở code giải thích trực tiếp ạ."
+quét QR đặt món, thanh toán VNPAY, xuất hóa đơn PDF đến điều phối Bếp KDS real-time
+qua STOMP/RabbitMQ, cache Redis và định tuyến tập trung qua Spring Cloud API Gateway.
+Phần trình bày của nhóm xin kết thúc tại đây. Nhóm em xin cảm ơn thầy và sẵn sàng
+trả lời câu hỏi cũng như mở code giải thích trực tiếp ạ."
 
 
 ================================================================================
@@ -264,18 +269,20 @@ III. CHUẨN BỊ TRƯỚC KHI BÁO CÁO (KHÔNG TRÌNH CHIẾU)
 --------------------------------------------------------------------------------
 Cách 1 — Chạy trực tiếp bằng script monorepo (từ d:\DoAnJ2EE):
   npm start
-  (Lệnh chạy concurrently 4 tiến trình: AUTH :8081, CATALOG :8082, BOOKING :8083,
-  FRONTEND :5173, tự nạp biến môi trường từ file .env.)
+  (Lệnh chạy concurrently 5 tiến trình: GATEWAY :8080, AUTH :8081, CATALOG :8082,
+  BOOKING :8083, FRONTEND :5173, tự nạp biến môi trường từ file .env.)
 
-Cách 2 — Chạy toàn bộ 5 container qua Docker Compose (từ d:\DoAnJ2EE):
+Cách 2 — Chạy toàn bộ 8 container qua Docker Compose (từ d:\DoAnJ2EE):
   docker compose up --build -d
   docker compose ps
-  (Kiểm tra restaurant_mysql healthy -> 3 service BE lên -> restaurant_frontend :5173.)
+  (Kiểm tra mysql & redis healthy, rabbitmq chạy -> 3 backend lên -> api-gateway
+  :8080 -> restaurant_frontend :5173.)
 
 Kiểm tra nhanh trước giờ G:
 - Bảo đảm dữ liệu chuẩn từ data.sql (166 lệnh sạch: 5 users, 10 bàn, 22 món, 25 đơn,
   100 chi tiết món) đã được nạp đầy đủ, không lẫn dữ liệu test lỗi.
-- Chạy `npm run verify` trước ở nhà để chắc chắn 16 bộ JUnit 5 Test và build FE xanh.
+- Chạy `npm run verify` trước ở nhà để chắc chắn toàn bộ 20 bộ Test Backend + 3 bộ
+  Test Frontend và build đều xanh.
 
 2. Mở sẵn các môi trường đăng nhập (4 cửa sổ / browser profile tách biệt)
 --------------------------------------------------------------------------------
@@ -286,7 +293,7 @@ Kiểm tra nhanh trước giờ G:
 | C       | ROLE_STAFF      | staff01 / 123456     | http://localhost:5173/staff/orders  |
 | D       | ROLE_ADMIN      | admin / 123456       | http://localhost:5173/admin/menu    |
 
-Lưu ý: Phải dùng 4 browser profile khác nhau (hoặc các trình duyệt khác nhau / ẩn
+Lưu ý: Phải dùng 4 browser profile khác nhau (hoặc trình duyệt khác nhau / tab ẩn
 danh) vì LocalStorage lưu JWT token dùng chung theo origin `localhost:5173`.
 
 3. Bộ dữ liệu demo & dự phòng có sẵn trong data.sql
@@ -306,12 +313,13 @@ danh) vì LocalStorage lưu JWT token dùng chung theo origin `localhost:5173`.
 |----------------------------------|---------------------------------------------------------------------------|
 | VNPAY Sandbox lỗi / mạng chậm    | Chuyển sang chọn phương thức Tiền mặt (CASH) khi đặt đơn; dùng đơn đã có  |
 |                                  | trạng thái PAID (vd DEMO-REPORT-H1) để demo xem/tải hóa đơn OpenPDF.      |
+| RabbitMQ / WebSocket chưa bật    | `useRealtimeData.ts` tự hiển thị trạng thái và có nút Làm mới (fallback   |
+| (vd chạy local không có broker)  | polling/manual refresh); giải thích cơ chế REALTIME_ENABLED=true/false.   |
+| Redis chưa chạy ở máy local      | `ResilientRedisCacheErrorHandler` tự bắt lỗi và đọc thẳng DB không crash. |
 | API Gemini AI bị timeout / quota | Hệ thống tự động kích hoạt cơ chế fallback gợi ý mâm cơm nội bộ có sẵn    |
 |                                  | trong AiRecommendationService; giải thích rõ cơ chế fallback với thầy.    |
-| Gmail SMTP chưa gửi kịp          | Kiểm tra cột `email_sent` hoặc mở hộp thư đã gửi sẵn từ lần chạy trước,   |
-|                                  | trình bày cấu hình Spring Mail TLS trong EmailNotificationService.        |
-| Upload Cloudinary lỗi mạng       | Dùng món có sẵn link ảnh và chỉ ra flow MultipartFile -> CloudinaryService.|
-| Thiếu thời gian                  | Giữ phần QR + AI, Staff KDS và Admin Thống kê; bỏ bớt thao tác sửa món.   |
+| Gmail SMTP / Cloudinary lỗi mạng | Kiểm tra dữ liệu có sẵn và mở code trình bày cấu hình gửi mail / upload.  |
+| Thiếu thời gian                  | Giữ phần QR + AI, Staff KDS real-time và Admin Thống kê; bỏ sửa món.      |
 
 
 ================================================================================
@@ -324,11 +332,13 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
 
 | Nghiệp vụ           | Frontend (`frontend/src/`)                  | Backend (`backend/`)                                                                 |
 |---------------------|---------------------------------------------|--------------------------------------------------------------------------------------|
-| Xác thực JWT/OAuth2 | `pages/public/LoginPage.tsx`, `api/client.ts`, `store/useAuthStore.ts` | `auth-user-service/.../controller/AuthController.java`, `service/AuthService.java`, `security/JwtService.java`, `service/impl/GoogleTokenVerifierServiceImpl.java` |
-| Thực đơn & Bàn ăn   | `pages/public/PublicMenuPage.tsx`, `pages/public/TableLookupPage.tsx`, `pages/public/QrTableOrderPage.tsx` | `catalog-table-service/.../controller/PublicMenuController.java`, `PublicTableController.java`, `service/MenuService.java`, `DiningTableService.java` |
+| API Gateway (:8080) | `api/client.ts`                             | `api-gateway/.../ApiGatewayApplication.java`, `filter/InternalPathBlockFilter.java`, `filter/GatewayRequestLoggingFilter.java`, `exception/GatewayGlobalErrorHandler.java`, `resources/application.yml` |
+| Xác thực JWT/OAuth2 | `pages/public/LoginPage.tsx`, `store/useAuthStore.ts` | `auth-user-service/.../controller/AuthController.java`, `service/AuthService.java`, `security/JwtService.java`, `service/impl/GoogleTokenVerifierServiceImpl.java` |
+| Thực đơn & Redis    | `pages/public/PublicMenuPage.tsx`, `pages/public/QrTableOrderPage.tsx` | `catalog-table-service/.../controller/PublicMenuController.java`, `service/MenuService.java`, `config/RedisCacheConfig.java`, `config/ResilientRedisCacheErrorHandler.java` |
+| Real-time STOMP/MQ  | `api/useRealtimeData.ts`, `components/common/RealtimeStatus.tsx` | `booking-order-service/.../realtime/RealtimeWebSocketConfig.java`, `OrdersPublisher.java`, `RealtimeStompAccess.java` & `catalog-table-service/.../realtime/TablesPublisher.java` |
 | AI Gemini gợi ý món | `components/common/AiFoodAssistantModal.tsx`| `catalog-table-service/.../controller/AiRecommendationController.java`, `service/AiRecommendationService.java` |
 | Đặt bàn & Khóa bàn  | `pages/customer/BookingAndOrderPage.tsx`, `components/common/CartDrawer.tsx` | `booking-order-service/.../controller/BookingOrderController.java`, `service/BookingOrderService.java`, `entity/TableReservationLock.java` |
-| Giao tiếp nội bộ    | (Server-to-Server, không qua FE)            | `booking-order-service/.../client/CatalogTableClient.java`, `security/InternalTokenProvider.java` -> `catalog-table-service/.../controller/InternalTableController.java` |
+| Giao tiếp nội bộ    | (Server-to-Server, Gateway chặn ngoài)      | `booking-order-service/.../client/CatalogTableClient.java`, `security/InternalTokenProvider.java` -> `catalog-table-service/.../controller/InternalTableController.java` |
 | VNPAY (HMAC & IPN)  | `pages/customer/VnPayReturnPage.tsx`        | `booking-order-service/.../controller/PaymentController.java`, `service/VnPayService.java` |
 | Hóa đơn PDF & Mail  | `components/common/InvoicePreviewModal.tsx`, `pages/customer/MyOrdersHistoryPage.tsx` | `booking-order-service/.../service/PdfInvoiceService.java`, `service/EmailNotificationService.java` |
 | Bếp KDS & Phục vụ   | `pages/staff/StaffOrderKitchenPage.tsx`, `pages/staff/StaffTableManagementPage.tsx` | `booking-order-service/.../controller/StaffOrderController.java` & `catalog-table-service/.../controller/StaffTableController.java` |
@@ -337,17 +347,32 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
 
 2. Một số câu hỏi trọng tâm thầy thường hỏi
 --------------------------------------------------------------------------------
-- Tại sao tách 3 Microservices nhưng không có API Gateway?
-  -> Nhóm tập trung tách đúng ranh giới nghiệp vụ (Auth :8081, Catalog :8082, Booking
-  :8083) và bảo mật nội bộ trước; phía Frontend dùng `api/client.ts` (Axios) định
-  tuyến theo base URL từng service. Đây cũng là hạn chế nhóm đã nêu thẳng thắn ở
-  Slide 13 để hướng phát triển tiếp theo bổ sung Spring Cloud Gateway và Redis Cache.
+- API Gateway (:8080) hoạt động như thế nào và bảo vệ nội bộ ra sao?
+  -> Frontend `api/client.ts` chỉ gửi tất cả request qua cổng `:8080` (hoặc `/api/v1`
+  qua Nginx proxy). `api-gateway` dùng Spring Cloud Gateway định tuyến theo Path tới
+  `:8081`, `:8082`, `:8083` và proxy WebSocket `/api/v1/realtime` sang `:8083`; đồng
+  thời `InternalPathBlockFilter` chặn toàn bộ truy cập từ bên ngoài vào đường dẫn
+  `/internal/**` và `GatewayRequestLoggingFilter` gắn `X-Correlation-Id` để truy vết.
+
+- Đồng bộ real-time cho Bếp KDS và Sơ đồ bàn hoạt động thế nào?
+  -> Khi có đơn mới hoặc đổi trạng thái đơn/bàn, `OrdersPublisher` (ở 8083) và
+  `TablesPublisher` (ở 8082) phát thông điệp tới RabbitMQ STOMP Relay (`:61613`).
+  `RealtimeWebSocketConfig` phân phối qua kênh `/api/v1/realtime`, Frontend dùng hook
+  `useRealtimeData.ts` lắng nghe và cập nhật UI ngay lập tức.
+
+- Cơ chế Redis Menu Cache hoạt động ra sao nếu Redis gặp sự cố?
+  -> `catalog-table-service` dùng `RedisCacheConfig` (TTL mặc định 10 phút) cache
+  danh sách món ăn cho `MenuService` và tự xóa cache khi `AdminMenuController` cập
+  nhật món. Nếu Redis tạm ngưng kết nối, `ResilientRedisCacheErrorHandler` sẽ ghi
+  log cảnh báo và cho phép đọc trực tiếp từ MySQL/H2 mà không làm sập API.
 
 - Làm sao tránh client sửa giá món ăn trước khi gửi request đặt hàng?
-  -> Frontend chỉ gửi `menuItemId` và `quantity`. Backend `BookingOrderService` không
-  tin đơn giá client gửi mà gọi `CatalogTableClient` sang `:8082` (kèm header bí mật
-  từ `InternalTokenProvider`) để lấy giá niêm yết gốc từ DB và tự tính `totalAmount`,
-  sau đó lưu snapshot `unit_price` và `menu_item_name` vào `order_items`.
+  -> Frontend chỉ gửi `menuItemId` và `quantity`. `BookingOrderService` không tin
+  đơn giá client gửi mà gọi `CatalogTableClient` sang `:8082` lấy giá niêm yết gốc
+  từ DB và tự tính `totalAmount`, sau đó lưu snapshot `unit_price` và `menu_item_name`
+  vào `order_items`. Riêng lệnh cập nhật trạng thái bàn nội bộ
+  (`/api/v1/internal/tables/{id}/status`) sẽ đính kèm JWT nội bộ ngắn hạn 2 phút
+  (`Authorization: Bearer`) do `InternalTokenProvider` phát hành.
 
 - Cơ chế chống đặt trùng bàn hoạt động thế nào?
   -> Trong `booking-order-service` có thực thể `TableReservationLock` khóa theo bàn
@@ -356,18 +381,15 @@ IV. ÔN TẬP TRẢ LỜI KHI THẦY HỎI CODE (CHỈ MỞ KHI ĐƯỢC HỎI)
   `@Transactional`.
 
 - Hai service :8082 và :8083 làm sao kiểm tra quyền mà không gọi DB của :8081?
-  -> Nhờ xác thực JWT Stateless: `auth-user-service` ký token bằng thuật toán HS256
-  chứa claims `id`, `username`, `role`. Hai service kia có `JwtAuthenticationFilter`
-  và dùng chung `JWT_SECRET` để tự xác minh chữ ký và nạp `ROLE_*` vào SecurityContext.
+  -> Nhờ xác thực JWT Stateless: `auth-user-service` ký token HS256 chứa claims
+  `id`, `username`, `role`. Hai service kia dùng `JwtAuthenticationFilter` và
+  `JWT_SECRET` dùng chung để tự xác minh chữ ký và nạp quyền vào SecurityContext.
 
-- Tại sao Docker Compose dùng MySQL 8.0 mà cấu hình test lại dùng H2?
-  -> Toàn bộ entity JPA chuẩn hóa tương thích cả MySQL và H2 (`MODE=MySQL`). Khi
-  chạy 16 bộ JUnit 5 Test dùng H2 In-Memory để cô lập dữ liệu, chạy nhanh không cần
-  DB ngoài; khi chạy `docker compose up` dùng `mysql:8.0` kèm named volume `mysql_data`
-  và healthcheck; khi triển khai cloud chỉ cần đổi `DB_URL` sang TiDB Cloud SSL.
-
-- Chỉ dùng RoleGuard ẩn menu ở Frontend có đảm bảo phân quyền không?
-  -> Không. `RoleGuard.tsx` chỉ điều hướng UI cho trải nghiệm người dùng; lớp bảo vệ
-  thật nằm ở `SecurityConfig.java` của từng microservice với `@PreAuthorize` /
-  `requestMatchers` kiểm tra `ROLE_ADMIN`, `ROLE_STAFF`, `ROLE_CUSTOMER` từ JWT.
+- Hệ thống tách Database per Service như thế nào và chạy ở môi trường Test/Docker/Cloud ra sao?
+  -> Mỗi service sở hữu database riêng biệt hoàn toàn: `auth_db` (:8081), `catalog_db`
+  (:8082) và `booking_db` (:8083), cấu hình qua `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*`
+  (fallback về `DB_*` cho từng app Heroku). Khi chạy 20 bộ Test Backend dùng 3 H2 DB
+  In-Memory tách biệt (`MODE=MySQL`); chạy `docker compose up` dùng `init-dbs.sql` tạo 3
+  database cô lập trên `mysql:8.0`; còn trên thực tế Cloud Heroku đang trỏ thẳng tới 3
+  cụm TiDB Cloud Serverless SSL độc lập tại khu vực `ap-northeast-1`.
 ================================================================================

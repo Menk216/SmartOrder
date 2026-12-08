@@ -21,8 +21,12 @@
 Hệ thống hỗ trợ chạy ngay lập tức ở chế độ phát triển cục bộ với các giá trị mặc định an toàn, đồng thời cho phép cấu hình biến môi trường thực tế cho **Aiven MySQL**, **VNPAY Sandbox**, **JavaMailSender (Gmail/SendGrid)** và **Cloudinary**:
 
 ```powershell
-# 1. Database (Mặc định dùng H2/MySQL local, hoặc điền thông tin Aiven MySQL Cloud)
-$env:DB_URL="jdbc:mysql://localhost:3306/restaurant_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+# 1. Database per Service (Mặc định dùng H2 tách riêng auth_db/catalog_db/booking_db;
+# hoặc điền riêng AUTH_DB_*, CATALOG_DB_*, BOOKING_DB_* cho MySQL/TiDB Cloud)
+$env:AUTH_DB_URL="jdbc:mysql://localhost:3306/auth_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+$env:CATALOG_DB_URL="jdbc:mysql://localhost:3306/catalog_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+$env:BOOKING_DB_URL="jdbc:mysql://localhost:3306/booking_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+$env:DB_DRIVER="com.mysql.cj.jdbc.Driver"
 $env:DB_USERNAME="root"
 $env:DB_PASSWORD=""
 
@@ -141,10 +145,9 @@ Lệnh này tự động chạy kiểm thử đơn vị & tích hợp trên cả
 
 ## 7. Hướng Dẫn Deploy Miễn Phí (Cloud Deployment)
 
-1. **Database (Aiven MySQL Free Tier)**:
-   - Tạo dịch vụ MySQL miễn phí trên Aiven, lấy chuỗi kết nối JDBC điền vào biến môi trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
+1. **Database (TiDB Cloud Serverless - Database per Service)**:
+   - Tạo 3 cụm TiDB Cloud Serverless độc lập (`auth_db`, `catalog_db`, `booking_db`), lấy chuỗi kết nối JDBC SSL điền vào `AUTH_DB_*`, `CATALOG_DB_*`, `BOOKING_DB_*` trong `.env`.
 2. **Backend (Heroku)**:
-   - Triển khai 3 Microservices lên Heroku sử dụng **Heroku Container Registry** (`heroku container:push web --app <app-name>` và `heroku container:release web --app <app-name>`) thông qua `Dockerfile` của từng service, hoặc dùng **Heroku Java Buildpack** kèm `Procfile`.
-   - Cấu hình các biến môi trường trên Heroku qua lệnh `heroku config:set` (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `VNPAY_*`, `MAIL_*`, `CLOUDINARY_*`).
-3. **Frontend (Vercel / Netlify)**:
-   - Kết nối thư mục `frontend/` lên Vercel/Netlify, cấu hình `VITE_AUTH_API_URL`, `VITE_CATALOG_API_URL`, `VITE_ORDER_API_URL` trỏ về 3 URL Heroku của Backend Services.
+   - Triển khai `api-gateway` và 3 Microservices lên Heroku sử dụng **Heroku Container Registry** hoặc `scripts/set-heroku-config.js` (nạp `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DRIVER` riêng cho từng app, cùng `JWT_SECRET`, `VNPAY_*`, `MAIL_*`, `CLOUDINARY_*`).
+3. **Frontend (Vercel)**:
+   - Kết nối thư mục `frontend/` lên Vercel, cấu hình `VITE_API_GATEWAY_URL` trỏ về URL Heroku của `api-gateway`.

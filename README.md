@@ -95,10 +95,10 @@ npm run verify
 
 ## 7. HƯỚNG DẪN TRIỂN KHAI LÊN CLOUD
 
-### 7.1. Database Cloud: TiDB Cloud (Serverless)
+### 7.1. Database Cloud: TiDB Cloud Serverless (Database per Service)
 - Đăng ký tài khoản miễn phí tại `https://tidbcloud.com`
-- Tạo Cluster Serverless khu vực Singapore (ap-southeast-1).
-- Lấy thông tin Host, Port 4000, User và Password điền vào tệp `.env`.
+- Tạo 3 Cluster Serverless độc lập (tách riêng Database cho từng Microservice: `auth_db`, `catalog_db`, `booking_db`) hoặc chạy tách schema riêng trên MySQL 8.0 (`docker-compose.yml` dùng `backend/mysql/init-dbs.sql`).
+- Điền các biến `AUTH_DB_URL`/`AUTH_DB_USERNAME`/`AUTH_DB_PASSWORD`, `CATALOG_DB_*` và `BOOKING_DB_*` vào tệp `.env` (khi deploy Heroku, mỗi app nhận `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` riêng qua `scripts/set-heroku-config.js`).
 
 ### 7.2. Frontend: Triển khai lên Vercel
 1. Đẩy mã nguồn lên GitHub.

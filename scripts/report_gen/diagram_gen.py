@@ -14,7 +14,7 @@ def generate_erd_diagram(output_path="docs/report_assets/diagrams/erd_diagram.pn
     entities = {
         'USERS': {
             'x': 0.4, 'y': 6.8, 'w': 4.0, 'h': 3.8,
-            'title': 'USERS (auth-user-service)',
+            'title': 'USERS (auth_db • :8081)',
             'fields': [
                 ('PK', 'id', 'BIGINT'),
                 ('UK', 'username', 'VARCHAR(60)'),
@@ -31,7 +31,7 @@ def generate_erd_diagram(output_path="docs/report_assets/diagrams/erd_diagram.pn
         },
         'DINING_TABLES': {
             'x': 5.3, 'y': 7.5, 'w': 4.1, 'h': 3.1,
-            'title': 'DINING_TABLES (catalog-table-service)',
+            'title': 'DINING_TABLES (catalog_db • :8082)',
             'fields': [
                 ('PK', 'id', 'BIGINT'),
                 ('UK', 'table_number', 'VARCHAR(30)'),
@@ -45,7 +45,7 @@ def generate_erd_diagram(output_path="docs/report_assets/diagrams/erd_diagram.pn
         },
         'MENU_ITEMS': {
             'x': 10.3, 'y': 7.5, 'w': 4.1, 'h': 3.1,
-            'title': 'MENU_ITEMS (catalog-table-service)',
+            'title': 'MENU_ITEMS (catalog_db • :8082)',
             'fields': [
                 ('PK', 'id', 'BIGINT'),
                 (' ', 'name', 'VARCHAR(120)'),
@@ -59,7 +59,7 @@ def generate_erd_diagram(output_path="docs/report_assets/diagrams/erd_diagram.pn
         },
         'RESERVATION_ORDERS': {
             'x': 2.3, 'y': 0.6, 'w': 4.8, 'h': 5.2,
-            'title': 'RESERVATION_ORDERS (booking-order-service)',
+            'title': 'RESERVATION_ORDERS (booking_db • :8083)',
             'fields': [
                 ('PK', 'id', 'BIGINT'),
                 ('UK', 'order_code', 'VARCHAR(50)'),
@@ -82,7 +82,7 @@ def generate_erd_diagram(output_path="docs/report_assets/diagrams/erd_diagram.pn
         },
         'ORDER_ITEMS': {
             'x': 9.4, 'y': 2.0, 'w': 4.6, 'h': 3.2,
-            'title': 'ORDER_ITEMS (booking-order-service)',
+            'title': 'ORDER_ITEMS (booking_db • :8083)',
             'fields': [
                 ('PK', 'id', 'BIGINT'),
                 ('FK', 'order_id', 'BIGINT (ref ORDERS)'),
@@ -154,94 +154,114 @@ def generate_erd_diagram(output_path="docs/report_assets/diagrams/erd_diagram.pn
 
 def generate_architecture_diagram(output_path="docs/report_assets/diagrams/microservices_architecture.png"):
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    fig, ax = plt.subplots(figsize=(14, 9), dpi=300)
+    fig, ax = plt.subplots(figsize=(14.5, 10.2), dpi=300)
     ax.set_facecolor('#F8FAFC')
     fig.patch.set_facecolor('#F8FAFC')
     ax.axis('off')
 
     # 1. CLIENT LAYER
-    rect_client = patches.FancyBboxPatch((0.6, 6.8), 12.8, 1.8, boxstyle="round,pad=0.1,rounding_size=0.15",
+    rect_client = patches.FancyBboxPatch((0.6, 8.1), 13.3, 1.75, boxstyle="round,pad=0.1,rounding_size=0.15",
                                          edgecolor="#0284C7", facecolor="#E0F2FE", linewidth=1.5)
     ax.add_patch(rect_client)
-    ax.text(1.0, 8.2, "CLIENT LAYER (React 19 + TypeScript + Vite + Tailwind CSS)", fontsize=10, fontweight='bold', color="#0369A1")
+    ax.text(0.95, 9.52, "CLIENT LAYER (React 19 + TypeScript + Vite + Tailwind CSS + @stomp/stompjs)", fontsize=9.8, fontweight='bold', color="#0369A1")
 
     clients = [
-        ("Khách Hàng (Customer Web)", "Trang chủ, Menu, Sơ đồ bàn,\nĐặt bàn, Giỏ hàng, VNPAY", 1.0),
-        ("Khách Tại Bàn (QR Code)", "Quét QR gọi món tại bàn,\nXem menu thời gian thực", 4.2),
-        ("Nhân Viên Bếp (Kitchen KDS)", "Màn hình điều phối theo trạng thái,\nChuyển tiến độ nấu/lên món", 7.4),
-        ("Quản Trị Viên (Admin Portal)", "Quản lý món, sơ đồ bàn, QR,\nThống kê doanh thu, tài khoản", 10.5)
+        ("Khách Hàng (Customer Web)", "Trang chủ, Menu, Sơ đồ bàn,\nĐặt bàn, Giỏ hàng, VNPAY", 0.95),
+        ("Khách Tại Bàn (QR Code)", "Quét QR gọi món tại bàn,\nXem menu từ Redis Cache", 4.18),
+        ("Nhân Viên Bếp & Bàn (Realtime)", "Bếp KDS & Sơ đồ bàn đồng bộ\ntức thời qua WebSocket STOMP", 7.41),
+        ("Quản Trị Viên (Admin Portal)", "Quản lý món, sơ đồ bàn, QR,\nThống kê doanh thu, tài khoản", 10.64)
     ]
     for c_title, c_desc, cx in clients:
-        c_box = patches.FancyBboxPatch((cx, 7.0), 2.9, 1.0, boxstyle="round,pad=0.05,rounding_size=0.1",
+        c_box = patches.FancyBboxPatch((cx, 8.28), 2.95, 1.0, boxstyle="round,pad=0.05,rounding_size=0.1",
                                        edgecolor="#0369A1", facecolor="#FFFFFF", linewidth=1.0)
         ax.add_patch(c_box)
-        ax.text(cx + 1.45, 7.7, c_title, fontsize=8, fontweight='bold', color="#0C4A6E", ha='center')
-        ax.text(cx + 1.45, 7.3, c_desc, fontsize=6.5, color="#334155", ha='center', va='center')
+        ax.text(cx + 1.475, 8.95, c_title, fontsize=7.8, fontweight='bold', color="#0C4A6E", ha='center')
+        ax.text(cx + 1.475, 8.56, c_desc, fontsize=6.5, color="#334155", ha='center', va='center')
 
-    # REST API ARROWS
-    ax.annotate("", xy=(7.0, 5.8), xytext=(7.0, 6.8),
-                arrowprops=dict(arrowstyle="<->,head_width=0.3,head_length=0.4", color="#475569", lw=2))
-    ax.text(7.2, 6.3, "HTTP / REST API (JSON) + JWT Bearer Token", fontsize=8.5, color="#1E293B", fontweight='bold')
+    # ARROW CLIENT -> API GATEWAY
+    ax.annotate("", xy=(7.25, 7.38), xytext=(7.25, 8.05),
+                arrowprops=dict(arrowstyle="<->,head_width=0.28,head_length=0.35", color="#334155", lw=1.8))
+    ax.text(7.50, 7.68, "HTTPS REST API + WebSocket STOMP (/api/v1/realtime) + JWT Bearer", fontsize=8.0, color="#1E293B", fontweight='bold')
 
-    # 2. MICROSERVICES BACKEND LAYER
-    rect_backend = patches.FancyBboxPatch((0.6, 2.6), 12.8, 3.2, boxstyle="round,pad=0.1,rounding_size=0.15",
+    # 2. API GATEWAY LAYER
+    rect_gw = patches.FancyBboxPatch((0.6, 6.25), 13.3, 1.05, boxstyle="round,pad=0.08,rounding_size=0.14",
+                                     edgecolor="#7C3AED", facecolor="#F3E8FF", linewidth=1.5)
+    ax.add_patch(rect_gw)
+    ax.text(0.95, 7.02, "API GATEWAY LAYER - api-gateway (:8080) (Spring Cloud Gateway WebFlux)", fontsize=9.5, fontweight='bold', color="#6D28D9")
+    ax.text(0.95, 6.56, "Định tuyến tập trung (/api/v1/** & WebSocket) | InternalPathBlockFilter (chặn /api/v1/internal/**) | X-Correlation-Id | CORS & Global Error Handler", fontsize=7.6, color="#4C1D95")
+
+    # ARROW GATEWAY -> MICROSERVICES
+    for sx_mid in (2.95, 7.25, 11.55):
+        ax.annotate("", xy=(sx_mid, 5.58), xytext=(sx_mid, 6.22),
+                    arrowprops=dict(arrowstyle="<->,head_width=0.24,head_length=0.3", color="#6D28D9", lw=1.5))
+
+    # 3. MICROSERVICES BACKEND LAYER
+    rect_backend = patches.FancyBboxPatch((0.6, 2.7), 13.3, 2.85, boxstyle="round,pad=0.1,rounding_size=0.15",
                                           edgecolor="#059669", facecolor="#ECFDF5", linewidth=1.5)
     ax.add_patch(rect_backend)
-    ax.text(1.0, 5.4, "BACKEND MICROSERVICES LAYER (Java 17 / Spring Boot 3.4)", fontsize=10, fontweight='bold', color="#047857")
+    ax.text(0.95, 5.25, "BACKEND MICROSERVICES LAYER (Java 17 / Spring Boot 3.4)", fontsize=9.8, fontweight='bold', color="#047857")
 
     services = [
         ("auth-user-service (:8081)", [
-            "Spring Security 6 + JWT",
+            "Spring Security 6 + JWT HS256",
             "Google OAuth2 Login",
-            "Quản lý Tài khoản & Phân quyền",
+            "Quản lý Tài khoản & RBAC",
             "Mã hóa mật khẩu BCrypt"
-        ], 1.2),
+        ], 0.95),
         ("catalog-table-service (:8082)", [
-            "Quản lý 22 Món ăn Việt Nam",
-            "Quản lý Sơ đồ bàn & Trạng thái",
-            "Sinh mã QR động với ZXing",
-            "Upload ảnh Cloudinary API"
-        ], 5.3),
+            "Quản lý 22 Món & 10 Bàn ăn",
+            "Redis Menu Cache + Fallback",
+            "TablesPublisher (RabbitMQ)",
+            "ZXing QR + Cloudinary + Gemini AI"
+        ], 5.25),
         ("booking-order-service (:8083)", [
-            "Quản lý Đơn đặt bàn & Gọi món",
-            "Thanh toán VNPAY (HMAC-SHA512)",
-            "Gửi hóa đơn/OTP Gmail SMTP",
-            "Xuất hóa đơn PDF với OpenPDF",
-            "Trợ lý AI Gemini tư vấn mâm cơm"
-        ], 9.4)
+            "Đặt bàn (TableReservationLock)",
+            "WebSocket STOMP Relay + OrdersPub",
+            "InternalTokenProvider (JWT 2m)",
+            "VNPAY HMAC-SHA512 + OpenPDF + Mail"
+        ], 9.55)
     ]
 
     for s_title, s_feats, sx in services:
-        s_box = patches.FancyBboxPatch((sx, 2.8), 3.4, 2.3, boxstyle="round,pad=0.05,rounding_size=0.1",
+        s_box = patches.FancyBboxPatch((sx, 2.88), 3.9, 2.15, boxstyle="round,pad=0.05,rounding_size=0.1",
                                        edgecolor="#059669", facecolor="#FFFFFF", linewidth=1.2)
         ax.add_patch(s_box)
-        ax.text(sx + 1.7, 4.8, s_title, fontsize=8.5, fontweight='bold', color="#065F46", ha='center')
-        sy = 4.4
+        ax.text(sx + 1.95, 4.74, s_title, fontsize=8.4, fontweight='bold', color="#065F46", ha='center')
+        sy = 4.35
         for feat in s_feats:
-            ax.text(sx + 0.2, sy, "- " + feat, fontsize=7, color="#1F2937")
-            sy -= 0.35
+            ax.text(sx + 0.18, sy, "- " + feat, fontsize=6.9, color="#1F2937")
+            sy -= 0.36
 
-    # 3. DATABASE & EXTERNAL SERVICES LAYER
-    rect_db = patches.FancyBboxPatch((0.6, 0.4), 6.0, 1.8, boxstyle="round,pad=0.1,rounding_size=0.15",
+    # Inter-service RestClient arrow (:8083 <-> :8082)
+    ax.annotate("", xy=(9.15, 3.95), xytext=(9.55, 3.95),
+                arrowprops=dict(arrowstyle="<->,head_width=0.18,head_length=0.22", color="#B91C1C", lw=1.4))
+
+    # 4. DATABASE PER SERVICE, CACHE, BROKER & EXTERNAL SERVICES LAYER
+    rect_db = patches.FancyBboxPatch((0.6, 0.35), 4.25, 1.85, boxstyle="round,pad=0.1,rounding_size=0.15",
                                      edgecolor="#4F46E5", facecolor="#EEF2FF", linewidth=1.5)
     ax.add_patch(rect_db)
-    ax.text(0.9, 1.9, "DATABASE LAYER (Spring Data JPA / Hibernate)", fontsize=9, fontweight='bold', color="#4338CA")
-    ax.text(0.9, 1.4, "- Local/Test: H2 In-Memory Database (Isolated per service)\n- Production: TiDB Cloud Serverless (MySQL Compatible / SSL)", fontsize=7.5, color="#1E1B4B")
+    ax.text(0.85, 1.90, "DATABASE PER SERVICE & REDIS CACHE", fontsize=8.4, fontweight='bold', color="#4338CA")
+    ax.text(0.85, 1.18, "- 3 DB Độc lập: auth_db / catalog_db / booking_db\n- Cloud: 3 Cụm TiDB Cloud SSL (Tokyo)\n- Docker: MySQL 8.0 (3 Schema) | Test: H2\n- Redis 7: Menu Cache (TTL + Fallback)", fontsize=7.0, color="#1E1B4B", va='center')
 
-    rect_ext = patches.FancyBboxPatch((7.4, 0.4), 6.0, 1.8, boxstyle="round,pad=0.1,rounding_size=0.15",
+    rect_mq = patches.FancyBboxPatch((5.15, 0.35), 4.15, 1.85, boxstyle="round,pad=0.1,rounding_size=0.15",
+                                     edgecolor="#DB2777", facecolor="#FDF2F8", linewidth=1.5)
+    ax.add_patch(rect_mq)
+    ax.text(5.40, 1.90, "MESSAGE BROKER (RabbitMQ)", fontsize=8.8, fontweight='bold', color="#BE185D")
+    ax.text(5.40, 1.22, "- AMQP + Plugin rabbitmq_stomp\n- /topic/smartorder.tables.changed\n- /topic/smartorder.orders.changed\n  (Bảo vệ bởi RealtimeStompAccess)", fontsize=7.1, color="#831843", va='center')
+
+    rect_ext = patches.FancyBboxPatch((9.60, 0.35), 4.30, 1.85, boxstyle="round,pad=0.1,rounding_size=0.15",
                                       edgecolor="#D97706", facecolor="#FFFBEB", linewidth=1.5)
     ax.add_patch(rect_ext)
-    ax.text(7.7, 1.9, "THIRD-PARTY SERVICES (Tích Hợp Bên Thứ Ba)", fontsize=9, fontweight='bold', color="#B45309")
-    ax.text(7.7, 1.4, "- VNPAY: Cổng thanh toán trực tuyến (Sandbox IPN callback)\n- Cloudinary: CDN lưu trữ hình ảnh món ăn trực tuyến\n- Google AI Gemini: Tư vấn mâm cơm gia đình Bếp Việt\n- Google OAuth2 & Gmail SMTP: Đăng nhập và gửi email", fontsize=7.5, color="#78350F")
+    ax.text(9.85, 1.90, "THIRD-PARTY SERVICES", fontsize=8.8, fontweight='bold', color="#B45309")
+    ax.text(9.85, 1.22, "- VNPAY (HMAC-SHA512 + IPN)\n- Cloudinary CDN (Ảnh món ăn)\n- Google AI Gemini (Tư vấn món)\n- Google OAuth2 & Gmail SMTP", fontsize=7.1, color="#78350F", va='center')
 
-    # Connections
-    ax.annotate("", xy=(3.6, 2.2), xytext=(3.6, 2.6),
-                arrowprops=dict(arrowstyle="<->,head_width=0.25,head_length=0.3", color="#4338CA", lw=1.5))
-    ax.annotate("", xy=(10.4, 2.2), xytext=(10.4, 2.6),
-                arrowprops=dict(arrowstyle="<->,head_width=0.25,head_length=0.3", color="#B45309", lw=1.5))
+    # Connections to bottom layer
+    for bx in (2.7, 7.25, 11.75):
+        ax.annotate("", xy=(bx, 2.25), xytext=(bx, 2.68),
+                    arrowprops=dict(arrowstyle="<->,head_width=0.22,head_length=0.28", color="#475569", lw=1.4))
 
-    ax.set_xlim(0, 14)
-    ax.set_ylim(0.2, 9.0)
+    ax.set_xlim(0, 14.5)
+    ax.set_ylim(0.15, 10.1)
     plt.tight_layout()
     plt.savefig(output_path, dpi=300, bbox_inches='tight')
     plt.close()

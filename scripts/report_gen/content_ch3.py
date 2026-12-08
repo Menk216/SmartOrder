@@ -18,29 +18,29 @@ def build_chapter_3(doc):
     add_heading_2(doc, "3.1 PHẦN TRĂM ĐÓNG GÓP CỦA TỪNG THÀNH VIÊN", "ch3_1")
     add_body_p(doc, "Dự án được triển khai với sự cộng tác chặt chẽ, tinh thần trách nhiệm cao và sự phân công công việc đồng đều, khoa học giữa 3 thành viên trong nhóm. Mọi thành viên đều hoàn thành toàn diện các hạng mục công việc được giao phó với chất lượng cao:")
 
-    add_caption_table(doc, "Bảng 3.1: Bảng phân công nhiệm vụ và tỷ lệ hoàn thành công việc của các thành viên")
-    headers = ["STT", "Họ và tên", "MSSV", "Vai trò & Nhiệm vụ đảm trách chính", "Đánh giá (%)"]
+    add_caption_table(doc, "Bảng 3.1: Bảng phân công nhiệm vụ và tỷ lệ đóng góp của từng thành viên (33.3% / người)")
+    headers = ["STT", "Họ và tên", "MSSV", "Phân hệ Spring Boot 3, Frontend React & Nhiệm vụ đảm trách", "Tỷ lệ"]
     data = [
         [
             "1",
-            "Đinh Phúc Thịnh",
+            "Đinh Phúc Thịnh\n(Nhóm trưởng)",
             "3122560072",
-            "Nhóm trưởng - Thiết kế kiến trúc tổng thể Microservices; Hiện thực dịch vụ nghiệp vụ lõi booking-order-service (cổng 8083); Tích hợp cổng thanh toán trực tuyến VNPAY Sandbox (chữ ký số HMAC-SHA512 & IPN); Xây dựng dịch vụ kết xuất hóa đơn thanh toán PDF động bằng thư viện OpenPDF; Tích hợp thư viện ZXing sinh mã QR ma trận hai chiều cho từng bàn ăn; Chủ trì kiểm thử tích hợp hệ thống và biên soạn báo cáo kỹ thuật.",
-            "100%"
+            "- Spring Boot 3 (booking-order-service, api-gateway & Real-time STOMP): Thiết kế kiến trúc Microservices; Hiện thực Entity/Repository (ReservationOrder, OrderItem, TableReservationLock khóa chống trùng bàn); Xây dựng mới Spring Cloud API Gateway (:8080: ApiGatewayApplication, InternalPathBlockFilter, GatewayRequestLoggingFilter, GatewayGlobalErrorHandler); Xây dựng BookingOrderController, StaffOrderController, PaymentController, BookingOrderService; Giao tiếp liên dịch vụ qua CatalogTableClient với JWT nội bộ 2 phút (InternalTokenProvider); Xây dựng WebSocket STOMP Relay qua RabbitMQ (RealtimeWebSocketConfig, RealtimeStompAccess, OrdersPublisher); Hiện thực VnPayService (HMAC-SHA512 & IPN); 9 bộ JUnit 5 Test (ApiGatewayApplicationTest, RealtimeStompAccessTest, BookingOrderServiceTest, VnPayServiceTest, StaffOrderControllerTest, BookingCustomerControllerTest, PaymentControllerTest, StaffOrderServiceTest, InternalTokenProviderTest).\n- Frontend React 19: BookingAndOrderPage, QrTableOrderPage, StaffOrderKitchenPage (đồng bộ KDS real-time qua useRealtimeData), VnPayReturnPage, CartDrawer, useCartStore.",
+            "33.3%"
         ],
         [
             "2",
-            "Trịnh Thế Mạnh",
+            "Trịnh Thế Mạnh\n(Thành viên)",
             "3123410211",
-            "Thành viên - Thiết kế mô hình quan hệ thực thể (ERD) và từ điển dữ liệu CSDL quan hệ 5 thực thể cốt lõi; Hiện thực dịch vụ catalog-table-service (cổng 8082); Xây dựng danh mục và dữ liệu 22 món ăn truyền thống Bếp Việt; Quản trị sơ đồ bàn ăn theo các khu vực (Tầng 1, Tầng 2, Phòng VIP, Sân vườn); Tích hợp dịch vụ lưu trữ đám mây Cloudinary API hỗ trợ upload ảnh món ăn; Nghiên cứu và hiện thực phân hệ Trợ lý Trí tuệ Nhân tạo Google AI Gemini tư vấn mâm cơm gia đình Bếp Việt.",
-            "100%"
+            "- Spring Boot 3 (catalog-table-service - Thực đơn, Bàn ăn, Redis Cache, QR, AI & RabbitMQ Tables): Thiết kế ERD và CSDL 5 thực thể; Hiện thực toàn bộ dịch vụ cổng 8082 (MenuItem, DiningTable, MenuService, DiningTableService, DataInitializer nạp sẵn 22 món & 10 bàn); Xây dựng API công khai, nhân viên, quản trị và nội bộ (PublicMenu/TableController, StaffTableController, AdminMenu/TableController, InternalTableController); Thiết lập bộ nhớ đệm Redis (RedisCacheConfig, CacheNames, MenuCacheKeys, ResilientRedisCacheErrorHandler) và TablesPublisher đẩy sự kiện qua RabbitMQ; Tích hợp CloudinaryService, QrCodeGeneratorService (ZXing) và AiRecommendationService (Google Gemini); 6 bộ JUnit 5 Test (CatalogPublicServiceTest, CatalogPublicControllerTest, AdminCatalogControllerTest, AiRecommendationServiceTest, RedisCacheConfigTest, MenuCacheIntegrationTest).\n- Frontend React 19: HomePage, PublicMenuPage, TableLookupPage, AiFoodAssistantModal, AdminMenuManagementPage, AdminTableQrPage, StaffTableManagementPage.",
+            "33.3%"
         ],
         [
             "3",
-            "Nguyễn Hoàng Sang",
+            "Nguyễn Hoàng Sang\n(Thành viên)",
             "3122410356",
-            "Thành viên - Hiện thực dịch vụ auth-user-service (cổng 8081); Thiết lập chuỗi bảo mật Spring Security 6, cơ chế xác thực JWT Stateless và đăng nhập 1-chạm Google OAuth2 Identity; Xây dựng module tự động gửi email hóa đơn và mã xác nhận qua Gmail SMTP; Phụ trách toàn bộ kiến trúc và phát triển tầng Frontend Single Page Application bằng React 19, TypeScript, Vite và Tailwind CSS; Hiện thực đầy đủ các màn hình và hộp thoại giao diện khách hàng, bếp điều phối KDS và quản trị Admin.",
-            "100%"
+            "- Spring Boot 3 (auth-user-service, Module PDF/Email/Thống kê :8083 & Docker/CI-CD): Hiện thực toàn bộ dịch vụ cổng 8081 với Spring Security 6, JwtService, JwtAuthenticationFilter, GoogleTokenVerifierServiceImpl (OAuth2), BCrypt, AuthController, AdminUserController; Hiện thực 3 module trong :8083 gồm PdfInvoiceService (OpenPDF), EmailNotificationService (Gmail SMTP), StatisticsService & AdminStatisticsController; Triển khai Docker Compose 8 containers (MySQL 8.0, Redis 7, RabbitMQ 4.3, 4 dịch vụ Backend, Frontend Nginx) và GitHub Actions CI/CD; 5 bộ JUnit 5 Test BE (AuthControllerTest, AuthServiceTest, GoogleTokenVerifierServiceImplTest, PdfInvoiceServiceTest, StatisticsServiceTest).\n- Frontend React 19 (kèm 3 bộ Test Vitest): LoginPage, RegisterPage, MyOrdersHistoryPage, InvoicePreviewModal, AdminUsersPage, AdminRevenueStatsPage, RoleGuard, useAuthStore, client.ts & RealtimeStatus (apiGatewayClient.test.ts, payment.test.ts, reservationTime.test.ts).",
+            "33.3%"
         ]
     ]
     add_table_data(doc, headers, data, [Cm(1.0), Cm(3.2), Cm(2.2), Cm(8.2), Cm(1.8)])
@@ -49,23 +49,22 @@ def build_chapter_3(doc):
     add_heading_2(doc, "3.2 ĐÁNH GIÁ KẾT QUẢ ĐẠT ĐƯỢC", "ch3_2")
     add_body_p(doc, "Đối chiếu với các yêu cầu kỹ thuật và nghiệp vụ được giao trong học phần Chuyên Đề J2EE, đồ án đã gặt hái được những kết quả nổi bật sau:", "a) Ưu điểm và thành quả đạt được: ")
 
-    add_bullet_p(doc, "Hệ thống được thiết kế theo đúng chuẩn kiến trúc phần mềm phân tán Microservices với 3 dịch vụ độc lập phân tách rõ ràng ranh giới nghiệp vụ (Auth, Catalog, Booking), cho phép mở rộng linh hoạt theo chiều ngang (Horizontal Scaling) và bảo trì dễ dàng.")
+    add_bullet_p(doc, "Hệ thống được xây dựng chuẩn mực theo kiến trúc phân tán Microservices hoàn chỉnh gồm Spring Cloud API Gateway (:8080) điều phối 3 dịch vụ nghiệp vụ độc lập (Auth :8081, Catalog :8082, Booking :8083) theo chuẩn Database per Service (3 cụm cơ sở dữ liệu độc lập auth_db, catalog_db, booking_db trên TiDB Cloud Serverless SSL), kết hợp Redis Cache tăng tốc truy vấn thực đơn và RabbitMQ STOMP Broker bảo đảm cô lập dữ liệu và mở rộng linh hoạt.")
     add_bullet_p(doc, "Áp dụng đầy đủ và thành thạo các công nghệ nền tảng cốt lõi của hệ sinh thái Spring Framework: Spring Boot 3.4, Spring Data JPA / Hibernate, Spring Security 6, Spring Web RESTful API và Spring Mail.")
-    add_bullet_p(doc, "Hiện thực thành công trọn vẹn 7 chức năng nâng cao mang tính ứng dụng cao: đăng nhập Google OAuth2, xác thực JWT không trạng thái, cổng thanh toán VNPAY, gửi mail tự động qua Gmail SMTP, kết xuất hóa đơn PDF chuyên nghiệp với OpenPDF, sinh mã QR động với ZXing và tư vấn thực đơn thông minh bằng Trợ lý Trí tuệ Nhân tạo Google AI Gemini.")
+    add_bullet_p(doc, "Hiện thực thành công trọn vẹn 9 phân hệ chức năng và kỹ thuật nâng cao: đồng bộ thời gian thực Bếp KDS và Sơ đồ bàn qua WebSocket (STOMP) + RabbitMQ, định tuyến và bảo vệ tập trung qua Spring Cloud API Gateway kết hợp Redis Cache chịu lỗi mềm, đăng nhập Google OAuth2, xác thực JWT không trạng thái (kèm JWT nội bộ 2 phút giữa các service), thanh toán VNPAY HMAC-SHA512 + IPN, gửi mail Gmail SMTP, xuất hóa đơn PDF OpenPDF, sinh mã QR ZXing và Trợ lý AI Google Gemini.")
     add_bullet_p(doc, "Giao diện người dùng Single Page Application React 19 hiện đại, thẩm mỹ, tải trang cực nhanh, tối ưu hóa trải nghiệm khách hàng với màn hình điều phối Bếp KDS và sơ đồ bàn ăn trực quan.")
-    add_bullet_p(doc, "Hỗ trợ môi trường triển khai linh hoạt: kiểm thử nội bộ trên cơ sở dữ liệu H2 Database In-Memory cô lập và sẵn sàng triển khai thực tế trên môi trường đám mây TiDB Cloud Serverless kết hợp Vercel Hosting.")
+    add_bullet_p(doc, "Hỗ trợ đa dạng môi trường triển khai linh hoạt theo từng dịch vụ: 3 cơ sở dữ liệu H2 In-Memory cô lập khi kiểm thử (20 bộ JUnit 5 BE + 3 bộ Vitest FE), MySQL 8.0 tách 3 schema trong Docker Compose (8 containers) và triển khai thực tế trên 3 cụm TiDB Cloud Serverless (Tokyo SSL), Heroku, Redis Cloud, CloudAMQP và Vercel Hosting.")
 
     # 3.3 HƯỚNG PHÁT TRIỂN
     add_heading_2(doc, "3.3 HƯỚNG PHÁT TRIỂN", "ch3_3")
     add_body_p(doc, "Bên cạnh những thành quả xuất sắc đã đạt được, do giới hạn về mặt thời gian thực hiện học kỳ và nguồn lực nhóm, đề tài vẫn còn một số điểm có thể tiếp tục hoàn thiện và nâng cấp:", "a) Những hạn chế hiện tại: ")
 
-    add_bullet_p(doc, "Cơ chế cập nhật trạng thái đơn hàng trên màn hình Bếp KDS và trạng thái bàn ăn hiện vẫn dựa trên cơ chế tải lại dữ liệu hoặc Polling định kỳ từ client, chưa triển khai luồng truyền thông thời gian thực hoàn toàn.")
+    add_bullet_p(doc, "Hệ thống hiện đã hoàn thiện đồng bộ thời gian thực cho Bếp KDS / Sơ đồ bàn (WebSocket STOMP + RabbitMQ), cổng truy cập tập trung Spring Cloud API Gateway và bộ nhớ đệm Redis cho thực đơn; tuy nhiên, bộ dữ liệu khởi tạo (data.sql) mới dừng ở quy mô trình diễn chức năng (5 tài khoản, 10 bàn, 22 món, 25 đơn) nên chưa thực hiện kiểm thử chịu tải quy mô lớn (Stress Test / Load Test).")
     add_bullet_p(doc, "Hệ thống mới tập trung phát triển trên nền tảng Web Application (Responsive), chưa xây dựng ứng dụng di động chuyên biệt (Native Mobile App) dành riêng cho nhân viên phục vụ tại bàn.")
     add_bullet_p(doc, "Chưa hỗ trợ quản lý chuỗi nhiều nhà hàng (Multi-branch) trên cùng một phiên bản triển khai cơ sở dữ liệu.")
 
     add_body_p(doc, "Nhằm phát triển SmartOrder trở thành một giải pháp chuyển đổi số toàn diện và có tính thương mại hóa cao trong tương lai, nhóm dự kiến mở rộng các hướng nghiên cứu sau:", "b) Định hướng nâng cấp trong tương lai: ")
 
-    add_bullet_p(doc, "Tích hợp giao thức truyền thông hai chiều thời gian thực WebSockets (STOMP Protocol) kết hợp hàng đợi thông điệp RabbitMQ để đồng bộ trạng thái đơn hàng tức thời giữa Bếp, Thu ngân và Khách hàng mà không cần tải lại trang.")
     add_bullet_p(doc, "Phát triển ứng dụng di động đa nền tảng bằng Flutter (Android/iOS) dành riêng cho nhân viên phục vụ, cho phép nhân viên nhận thông báo gọi món rung trên điện thoại cầm tay và quét mã kiểm tra thẻ thành viên nhanh chóng.")
     add_bullet_p(doc, "Nâng cấp kiến trúc dữ liệu hỗ trợ mô hình Đa chi nhánh (Multi-tenancy), cho phép một thương hiệu ẩm thực quản lý hàng chục cơ sở nhà hàng với thực đơn và sơ đồ bàn riêng biệt trên cùng một nền tảng điện toán đám mây.")
     add_bullet_p(doc, "Ứng dụng các thuật toán học máy (Machine Learning) và phân tích dữ liệu lớn để dự báo nhu cầu tiêu thụ món ăn theo thời tiết, ngày lễ, từ đó đưa ra khuyến nghị nhập nguyên liệu tự động cho bộ phận bếp nhằm giảm thiểu lãng phí thực phẩm.")
@@ -84,7 +83,8 @@ def build_chapter_3(doc):
         "[7] Cloudinary Ltd., \"Cloudinary Java SDK Integration and Image Management Guide\", Cloudinary Documentation, 2024. [Trực tuyến]. Địa chỉ: https://cloudinary.com/documentation/java_integration",
         "[8] LibrePDF, \"OpenPDF - Free Java PDF Library for Creating and Editing PDF Documents\", GitHub Repository, 2024. [Trực tuyến]. Địa chỉ: https://github.com/LibrePDF/OpenPDF",
         "[9] ZXing Authors, \"ZXing ('Zebra Crossing') Multi-format 1D/2D Barcode Image Processing Library\", GitHub Repository, 2024. [Trực tuyến]. Địa chỉ: https://github.com/zxing/zxing",
-        "[10] Martin Fowler, \"Microservices - A Definition of This New Architectural Term\", Martinfowler.com, 2014. [Trực tuyến]. Địa chỉ: https://martinfowler.com/articles/microservices.html"
+        "[10] Martin Fowler, \"Microservices - A Definition of This New Architectural Term\", Martinfowler.com, 2014. [Trực tuyến]. Địa chỉ: https://martinfowler.com/articles/microservices.html",
+        "[11] VMware Tanzu & Redis Ltd., \"Spring Cloud Gateway, Spring Data Redis & RabbitMQ STOMP Relay Reference Documentation\", Spring.io / RabbitMQ.com, 2024. [Trực tuyến]. Địa chỉ: https://docs.spring.io/spring-cloud-gateway/reference/"
     ]
 
     for ref in refs:
